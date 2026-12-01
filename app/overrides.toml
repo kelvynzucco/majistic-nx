@@ -1,4 +1,12 @@
-# majistic-nx: function overrides & indirect-call boundaries for Majin and the Forsaken Kingdom.
-# Populated in Stage 1 from majistic-recomp's verified overrides + built_ptr_scan.py.
+# majistic-nx: function overrides & indirect-call boundaries for Majin and the Forsaken Kingdom (PAL 0.0.0.3).
+# Discovered via tools/built_ptr_scan.py during Stage 1 with disassembly evidence from out/renut_image.bin.
 
 [functions]
+# Built at 0x82A57D68: lwz r11,84(r3); stw r11,0(r4); blr (followed by 0x00000000 pad and 0x822CA930 prologue)
+0x822CA920 = { size = 12 }
+# Built at 0x82A78BF0: lis r11,0x82BD0000; addi r3,r11,26344; blr (followed by 0x00000000 pad and 0x8235F410 prologue)
+0x8235F400 = { size = 12 }
+# Built at 0x82565960, 0x825659CC: b 0x82579A00 tail-call thunk (followed by 0x00000000 pad and 0x82579BE8 prologue)
+0x82579BE0 = { size = 4 }
+# Built at 21 sites (0x829D0EEC..0x829D1B84): blr no-op callback (followed by 0x00000000 pad and 0x829CEC58)
+0x829CEC50 = { size = 4 }

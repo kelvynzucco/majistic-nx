@@ -1,6 +1,6 @@
 # Majistic NX — Living Porting Plan (Step-by-Step)
 
-> **Target Game:** *Majin and the Forsaken Kingdom* (Xbox 360 — Title ID `4E4D0816`)
+> **Target Game:** *Majin and the Forsaken Kingdom* (Xbox 360 — **European / PAL `0.0.0.3` ONLY**, Title ID `4E4D0816`, Media ID `67BD87EF`)
 > **Target Platform:** Nintendo Switch (Horizon OS, real hardware at **stock clocks**)
 > **Performance Goal:** Stable, locked **30 FPS** (`33.33 ms` frame budget, `swap interval 2`)
 > **Architecture Stack:** [`ReXGlue v0.10.0`](https://github.com/rexglue/rexglue-sdk) + [`ChanseyIsTheBest/renut_nx_ultimate_base`](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_base) (`reNut` + `plume` + `deko3d` + `uam`)
@@ -21,7 +21,7 @@
 | Stage | Name | Status | Gate Verified |
 | :---: | :--- | :---: | :---: |
 | **0** | Toolchain, Clean Base Import & Repository Hygiene | `Done` | [x] |
-| **1** | Essential Majin Patches, Manifests & Clean Codegen (PC) | `Not Started` | [ ] |
+| **1** | Essential Majin Patches, Manifests & Clean Codegen (PC) | `Done` | [x] |
 | **2** | XDK D3D Device Layout, Hook Binding & PC Bring-Up (`reNut`) | `Not Started` | [ ] |
 | **3** | Clean-Room Shader Container Extraction & Switch DKSH Pipeline | `Not Started` | [ ] |
 | **4** | First Switch Build (`deko3d`) & Real-Hardware CPU/Boot Gate | `Not Started` | [ ] |
@@ -43,7 +43,7 @@
   - [ ] Optional debugging/inspection tools: RenderDoc (install if needed in Stage 5 for PC vs. Switch frame capture comparison) and Sphaira on the Switch (for Stage 4 39-bit forwarder).
 - [x] **0.2 Obtain read-only reference copies outside the repo:**
   - [x] Cloned clean read-only `ChanseyIsTheBest/renut_nx_ultimate_base` at commit `9dde1bde` (`Ports 478-480`) outside `majistic-nx` (with base `README.md` preserved as `docs/base-README.md`).
-  - [x] Confirmed local extracted game copy exists outside `majistic-nx` (`Majin Recomp/game-data`, PAL `0.0.0.3` `67BD87EF` chosen as primary bring-up edition; dual-edition NTSC-U deferred to Stage 8).
+  - [x] Confirmed local extracted game copy exists outside `majistic-nx` (`Majin Recomp/game-data`, **European / PAL `0.0.0.3` `67BD87EF` only** — chosen for the broadest built-in language set and zero dual-edition rework).
 - [x] **0.3 Import the clean `renut_nx_ultimate_base` skeleton into `majistic-nx`:**
   - [x] Copied clean base tree (`app/`, `sdk/`, `tools/`, `dist/`, `docs/`, `shaders/`, `pgo/`, `pgo-inplace/`, `LICENSE`, `THIRD_PARTY_NOTICES.md`) without Katamari's git history, preserving `README.md` and `docs/PORTING_PLAN.md`.
   - [x] Tightened `.gitignore` to strictly block all game data (`game_root/`, `game-data*/`, `*.xex`, `*.xexp`, `*.pak`, `*.knl`, `*.wmv`, `*.xsh`, `*.xpso`, `*.xpl`, `*.vkpc`, `*.dksh`, `*.nro`, `*.elf`, `*.gcda` outside tracked profiles).
@@ -70,28 +70,27 @@
 **Objective:** Port only the minimal Majin-required non-graphical fixes onto the clean ReXGlue v0.10.0 SDK, generate all 34,247 PPC functions cleanly with `renut_nx_ultimate_base`'s post-codegen pipeline, and verify calling-convention safety before running anything on Switch.
 
 ### Tasks
-- [ ] **1.1 Triage and apply ONLY the 4–5 Majin-critical non-graphical SDK patches (do NOT touch the 29 PC `ReIGlue` patches):**
-  - Check whether `renut_nx_ultimate_base`'s codegen/post-codegen already removes `volatile` on guest memory accessors; apply `codegen-nonvolatile-memory-accessors.patch` only if still needed.
-  - Port `xma-context.patch` + `empty_packet_recovery.h` (prevents Majin XMA2 empty-packet decode failures).
-  - Port `xma-multistream-skip.patch` + `xma_packet_nav.h` (fixes looping BGM multi-stream `skip_count` navigation).
-  - Port `xgetlanguage-user-language.patch` (explicit language selection).
-  - Evaluate `shared-memory-watch-page-bitmask.patch` only if the active memory-watch path in `sdk/` still uses ReXGlue `SharedMemory` watch buckets.
-- [ ] **1.2 Create Majin's codegen manifest and overrides:**
-  - Create `app/renut_manifest.toml` pointing to the local single-edition `default.xex`.
-  - Port the verified Majin function seeds and dispatch tables from `majistic-recomp` (`analysis-overrides.toml`, `dispatch-thunks.toml`, `member-dispatch-thunks.toml`, `dispatch-variants.toml`, `probes.toml`).
-  - Document the chosen edition, Title ID (`4E4D0816`), Media ID, and XDK build version in `docs/majin-notes.md`.
-- [ ] **1.3 Run code generation and full post-codegen passes:**
-  - Execute `tools/codegen.ps1` (or `tools/build_host.bat` codegen step) and verify `0` unresolved branch targets across all 34,247 functions.
-  - Note: confirm how the large function `0x82B0D200` (`1,357,332` bytes) is split/handled by `renut_nx_ultimate_base`'s codegen without errors.
-  - Run `python tools/post_codegen.py` in full.
-- [ ] **1.4 Run mandatory static safety scans on generated code:**
-  - Run `python tools/built_ptr_scan.py` to detect any code address built via `lis + addi/ori` missing a function entry; register every valid callback in `app/overrides.toml`.
-  - Run `python tools/cc_entry_census.py` and `python tools/cc_exit_census.py` to validate Xbox 360 calling-convention assumptions for future machine copies (`SASRT_REG_LIVENESS_EXIT_ABI`). Record results in `docs/majin-notes.md`.
+- [x] **1.1 Triage and apply ONLY the 4–5 Majin-critical non-graphical SDK patches (do NOT touch the 29 PC `ReIGlue` patches):**
+  - [x] Verified `codegen-nonvolatile-memory-accessors.patch` is **already superseded** by `tools/post_codegen.py` (`pch_no_volatile.py` + `loop_barriers.py`).
+  - [x] Ported `xma-context` (`sdk/src/audio/empty_packet_recovery.h`) cleanly into `sdk/src/audio/xma_context.cpp` while preserving base `LoopWholeBuffer`/`AdvanceInputPacket`.
+  - [x] Ported `xma-multistream-skip` (`sdk/src/audio/xma_packet_nav.h`) into `sdk/src/audio/xma_context.cpp` (fixes `GetNextPacketReadOffset` stepping `+1` instead of `skip_count + 1` on continuation packets).
+  - [x] Verified `xgetlanguage-user-language.patch` is **already present** in `sdk/src/kernel/xam/xam_info.cpp:228`.
+  - [x] Confirmed `shared-memory-watch-page-bitmask.patch` is **not needed** (`reNut` + `deko3d` uses `store_cards`, not Xenia's `SharedMemory` watches).
+- [x] **1.2 Create Majin's codegen manifest and overrides:**
+  - [x] Verified `app/renut_manifest.toml` targeting local gitignored `app/assets/default.xex` (PAL `0.0.0.3`, Media `67BD87EF`, **XDK `2.0.11164.0`**).
+  - [x] Imported verified PAL function seeds and dispatch tables from `majistic-recomp` into `app/config/majin/{analysis-overrides,dispatch-thunks,member-dispatch-thunks,dispatch-variants}.toml` and wired them in `app/renut_config.toml` (intentionally excluding PC `probes.toml` mid-asm hooks until Stage 5).
+  - [x] Recorded Title ID, Media ID, XDK build (`2.0.11164.0`), and full patch triage in `docs/majin-notes.md`.
+- [x] **1.3 Run code generation and full post-codegen passes:**
+  - [x] Built host `sdk/out/win-amd64/rexglue.exe` (`tools/build_host.bat rexglue`) cleanly with our patched `xma_context.cpp`.
+  - [x] Executed `tools/codegen.ps1` (`34,251` functions registered, `0` unresolved targets; oversized function `0x82B0D200` handled cleanly) and full `python tools/post_codegen.py` (`optimised codegen steps done`).
+- [x] **1.4 Run mandatory static safety scans on generated code:**
+  - [x] Ran `python tools/built_ptr_scan.py`: found 4 genuine unregistered callbacks/thunks (`0x822CA920`, `0x8235F400`, `0x82579BE0`, `0x829CEC50`), registered all 4 with disassembly evidence in `app/overrides.toml`, re-ran `codegen.ps1` + `built_ptr_scan.py` → **`0 candidates`**.
+  - [x] Ran `python tools/cc_entry_census.py` (`none` — 100% clean) and `python tools/cc_exit_census.py` + `cc_exit_reads.py` (`3` reads of `r0`, all value-independent `twi 31, r0, 22` — 100% clean); documented in `docs/majin-notes.md`.
 
 ### Stage 1 Exit Gate
-- [ ] Only the 4–5 approved Majin patches are applied to `sdk/` (and documented).
-- [ ] Full codegen + `post_codegen.py` succeed with `0` unresolved targets.
-- [ ] `built_ptr_scan.py`, `cc_entry_census.py`, and `cc_exit_census.py` have been run and their findings documented in `docs/majin-notes.md`.
+- [x] Only the approved Majin patches are applied to `sdk/` (and documented in `docs/majin-notes.md`).
+- [x] Full codegen + `post_codegen.py` succeed with `0` unresolved targets.
+- [x] `built_ptr_scan.py` (`0 candidates`), `cc_entry_census.py` (`none`), and `cc_exit_census.py` (`3` value-independent traps) verified and documented in `docs/majin-notes.md`.
 
 ---
 
@@ -106,7 +105,7 @@
   - Fix any XDK struct mismatches centrally in `d3d.h` (never ad-hoc per draw path).
 - [ ] **2.2 Audit LTCG signatures and bind Majin's D3D hooks:**
   - For every D3D function hooked by `reNut`, inspect which argument registers (`r3`–`r10`) the generated Majin code actually reads (LTCG-linked XDK libraries often drop constant arguments).
-  - Bind all `reNut` D3D hook addresses to Majin's single-edition addresses and document every mapping in `docs/majin-notes.md`.
+  - Bind all `reNut` D3D hook addresses to Majin PAL (`0.0.0.3`) addresses and document every mapping in `docs/majin-notes.md`.
 - [ ] **2.3 Create minimal Majin app layer (`app/src/majin_*`) & TOML config:**
   - Create clean `majin_keys.cpp` and minimal startup/input/save plumbing without bringing in PC-only Win32 code, ImGui desktop menus, or `4096/8192 MB` cache limits.
   - Check which thread reads controller input (to decide whether `banjo_late_input` stays on or must be turned off).
@@ -292,10 +291,8 @@
   - Optionally evaluate LZ4/ZXC packing or Opus audio re-encoding in the local installer only if SD footprint or load time benefits materially without hurting audio/CPU.
 - [ ] **8.3 Full campaign & stability soak test on real Switch hardware:**
   - Test multiple hours across zones, boss fights, cutscenes (`DEMO`), sleep/wake cycles (confirm sleep time does not break game timers), save/reload cycles, and crash-safe `save_backup/` recovery.
-- [ ] **8.4 Dual-edition support (PAL `0.0.0.3` + NTSC-U `0.0.0.2`) *(Optional after primary edition is rock solid)*:**
-  - Apply the verified `-0x70` shift law above `0x821C0000` (from `majistic-recomp`'s `edition_offsets.h`) to support both regional releases cleanly.
-- [ ] **8.5 Clean-room Web Installer & Release Package:**
-  - Fork/configure [`ChanseyIsTheBest/renut_nx_ultimate_installer`](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_installer) with Majin's `game.json` and `tools/make_release.py` so users generate `deko3d_glsl.bin`, the DKSH cache, and `sdmc:/switch/majistic-nx/` strictly from their own disc in the browser.
+- [ ] **8.4 Clean-room Web Installer & Release Package:**
+  - Fork/configure [`ChanseyIsTheBest/renut_nx_ultimate_installer`](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_installer) with Majin PAL (`0.0.0.3`, Media ID `67BD87EF`) `game.json` and `tools/make_release.py` so users generate `deko3d_glsl.bin`, the DKSH cache, and `sdmc:/switch/majistic-nx/` strictly from their own disc in the browser.
   - Verify installer output matches PC tool output byte-for-byte and confirm **zero copyrighted assets** exist in the repository or release artifacts.
 
 ### Stage 8 Exit Gate
@@ -311,3 +308,4 @@
 | :--- | :---: | :--- |
 | 2026-12-01 | Pre-Stage 0 | Initial living porting plan created targeting `renut_nx_ultimate_base` (`reNut` + `plume` + `deko3d`) for locked 30 FPS at stock clocks on real Nintendo Switch hardware. |
 | 2026-12-01 | Stage 0 | Stage 0 Exit Gate **PASSED**: verified devkitPro (`devkitA64 r30-1` / GCC `16.1.0`, `libnx 4.12.0`, `deko3d 0.5.0`, `switch-tools`, `uam 1.1.0`), installed portlibs (`switch-zlib`, `switch-libopus`, `switch-ffmpeg`), and built standalone host `out/deko3d_tools` (`spirv-cross.exe` + SwitchWakerHD-patched `uam.exe`). Ready to commit Stage 0 and begin Stage 1. |
+| 2026-12-01 | Stage 1 | Stage 1 Exit Gate **PASSED**: identified PAL `0.0.0.3` as XDK `2.0.11164.0` (matches `tools/xdk_2.0.11164_sigs.json`), integrated Majin XMA2 fixes (`empty_packet_recovery.h` + `xma_packet_nav.h`) into `sdk/src/audio/xma_context.cpp`, built host `rexglue.exe`, ran full codegen + `post_codegen.py` (`34,251` functions, `0` unresolved targets), registered 4 callbacks found by `built_ptr_scan.py` (`0 candidates` on re-scan), and passed `cc_entry_census.py` (`none`) + `cc_exit_census.py` (`3` value-independent `twi 31, r0, 22`). Scoped project strictly to **European / PAL (`0.0.0.3`, Media ID `67BD87EF`) only** for widest language coverage and zero dual-edition rework. |

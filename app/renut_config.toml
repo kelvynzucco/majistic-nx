@@ -5,6 +5,10 @@
 includes = [
   "config/renut_funcs.toml",
   "config/renut_hooks.toml",
+  "config/majin/analysis-overrides.toml",
+  "config/majin/dispatch-thunks.toml",
+  "config/majin/member-dispatch-thunks.toml",
+  "config/majin/dispatch-variants.toml",
   "overrides.toml",
 ]
 

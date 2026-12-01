@@ -87,7 +87,7 @@ The figures below come directly from 25-minute continuous runtime logs and disco
 | Metric | Measured Majin Profile (HexaEngine) | Nintendo Switch Budget & Implication |
 | :--- | :--- | :--- |
 | **Executable (`default.xex`)** | `12.2 MB`, **34,247 PPC functions**, `0` unresolved branch targets, **`0` SEH (`__try`/`__except`) blocks** | Compact binary; clean static recompilation and fast LTO/PGO iteration |
-| **Supported Editions** | **PAL (`0.0.0.3`, Media `67BD87EF`)** & **NTSC-U (`0.0.0.2`, Media `76FDB642`)** — deterministic `-0x70` shift above `0x821C0000` | **Start with a single edition first** during bring-up; enable dual-edition offsets only after reaching stable 30 FPS |
+| **Supported Edition** | **European / PAL (`0.0.0.3`, Media ID `67BD87EF`, Title ID `4E4D0816`) ONLY** | Single-edition focus eliminates dual-release address/hook rework while providing the widest set of built-in languages |
 | **Resolve Readbacks / Memexport** | **`0.0` per frame** (`readback_memexport = false`, `0.0 ms` readback wait) | **Huge advantage:** eliminates CPU↔GPU stall traps that cripple other X360 ports |
 | **Draw Calls / Frame** | `~250–340` indoors, `~650–900` avg outdoors, **`1,088` peak** | Feasible within `33.33 ms` on `deko3d`, especially combined with `draw_distance` foliage trimming |
 | **Dynamic GPU Uploads / Frame** | **`~0.24–0.32 MB/frame`** | Very light memory-bus pressure |
@@ -170,8 +170,8 @@ Hitting a locked **30 FPS (`33.33 ms`) at stock clocks** requires discipline acr
 
 > Detailed implementation tasks will be defined in the next planning phase.
 
-1. **Gate 0 — 1-Week CPU Feasibility Spike (Real Hardware):**
-   * Bring up a single edition (`default.xex`) on `renut_nx_ultimate_base` + the 4 essential Majin patches (`non-volatile`, `xma-context`, `xma-multistream-skip`, `xgetlanguage`).
+1. **Gate 0 — CPU Feasibility Spike (Real Hardware):**
+   * Bring up the **European / PAL (`0.0.0.3`)** `default.xex` on `renut_nx_ultimate_base` + the essential Majin XMA2 fixes (`empty_packet_recovery`, `xma_packet_nav`).
    * Measure **pure CPU frame time on real Switch hardware at stock clocks** (4-core forwarder + direct calls) before investing weeks into graphics polish.
    * **Go Criterion:** CPU frame time comfortably below **~15–18 ms** in gameplay areas, leaving ample margin for `deko3d` command submission and GPU execution inside `33.33 ms`.
 2. **Phase 1 — Bring-Up & D3D Hook Binding:**
@@ -187,7 +187,7 @@ Hitting a locked **30 FPS (`33.33 ms`) at stock clocks** requires discipline acr
 
 ## 8. Reference Ecosystem & Credits
 
-* **[Majistic Recomp](https://github.com/kelvynzucco/majistic-recomp)** — Upstream PC static recompilation, reverse-engineered HexaEngine hooks (`draw_distance`, `SysKemumaki`, `timing`), dual-edition offset law, and XMA2 fixes.
+* **[Majistic Recomp](https://github.com/kelvynzucco/majistic-recomp)** — Upstream PC static recompilation, reverse-engineered HexaEngine hooks (`draw_distance`, `SysKemumaki`, `timing`), and XMA2 fixes.
 * **[renut_nx_ultimate_base](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_base)** & **[renut_nx_ultimate_installer](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_installer)** by ChanseyIsTheBest — Unified Horizon OS + `reNut`/`deko3d` base, 4-core forwarder layout, post-codegen passes, hot-function workflow, and installer architecture.
 * **[reNut](https://github.com/masterspike52/reNut)** by masterspike52 — Direct3D-level Xenos renderer.
 * **[ReXGlue SDK](https://github.com/rexglue/rexglue-sdk)** by Tom Clay (built on [Xenia](https://xenia.jp)) — Xbox 360 static recompiler and runtime.

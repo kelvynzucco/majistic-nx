@@ -5,7 +5,9 @@ game_root/
 game-data*/
 app/generated/*
 !app/generated/rexglue.cmake
+app/cache/
 app/out/
+sdk/out/
 out/
 *.xex
 *.xexp

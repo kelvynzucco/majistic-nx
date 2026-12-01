@@ -9,6 +9,9 @@
 * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
 */
 
+#include "empty_packet_recovery.h"
+#include "xma_packet_nav.h"
+
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
@@ -1532,26 +1535,13 @@ const uint8_t* XmaContext::GetNextPacket(XMA_CONTEXT_DATA* data, uint32_t next_p
 
 uint32_t XmaContext::GetNextPacketReadOffset(uint8_t* buffer, uint32_t next_packet_index,
                                              uint32_t current_input_packet_count) {
-  while (next_packet_index < current_input_packet_count) {
-    uint8_t* next_packet = buffer + (next_packet_index * kBytesPerPacket);
-    const uint32_t packet_frame_offset = xma::GetPacketFrameOffset(next_packet);
-
-    // The helper already includes the 32-bit header. Compare with the packet size,
-    // not with its payload: a frame can start in the last bits and continue in the
-    // next packet (Decode handles that split header).
-    if (packet_frame_offset < kBitsPerPacket) {
-      return (next_packet_index * kBitsPerPacket) + packet_frame_offset;
-    }
-    next_packet_index++;
-  }
-
-  // 32 is a valid offset: the first frame of the first packet.
-  return UINT32_MAX;
+  return xma::FindNextPacketReadOffset(buffer, next_packet_index, current_input_packet_count)
+      .read_offset;
 }
 
 void XmaContext::AdvanceInputPacket(XMA_CONTEXT_DATA* data, uint32_t next_packet_index) {
   // At most the two available buffers are consumed. Keep pending skips when
-  // crossing them and search after packets with no new frames.
+  // crossing them and advance continuation packets along their own skip_count chain.
   for (unsigned buffer = 0; buffer < 2; ++buffer) {
     if (!data->IsCurrentInputBufferValid()) {
       return;
@@ -1562,13 +1552,13 @@ void XmaContext::AdvanceInputPacket(XMA_CONTEXT_DATA* data, uint32_t next_packet
       return;
     }
     if (next_packet_index < count) {
-      const uint32_t offset = GetNextPacketReadOffset(
+      const xma::NextPacketOffsetResult next_pos = xma::FindNextPacketReadOffset(
           GetCurrentInputBuffer(data), next_packet_index, count);
-      if (offset != UINT32_MAX) {
-        data->input_buffer_read_offset = offset;
+      if (!next_pos.reached_buffer_end) {
+        data->input_buffer_read_offset = next_pos.read_offset;
         return;
       }
-      next_packet_index = 0;
+      next_packet_index = next_pos.next_buffer_packet_index;
     } else {
       next_packet_index -= count;
     }
@@ -1895,6 +1885,20 @@ void XmaContext::Decode(XMA_CONTEXT_DATA* data) {
   const uint32_t packet_first_frame_offset = xma::GetPacketFrameOffset(packet);
   uint32_t relative_offset = data->input_buffer_read_offset % kBitsPerPacket;
 
+  // majistic-nx: continuation packet with no frame start (e.g. XMA2 header 03 FF F8 <skip>):
+  // advance along this stream's skip_count chain instead of setting read_offset past packet end.
+  if (packet_first_frame_offset >= kBitsPerPacket) {
+    const uint8_t cont_skip = xma::GetPacketSkipCount(packet);
+    const uint32_t cont_next =
+        (cont_skip == 0xFF) ? current_input_packet_count
+                            : static_cast<uint32_t>(packet_index) + static_cast<uint32_t>(cont_skip) + 1;
+    if (LoopWholeBuffer(data, cont_next, current_input_packet_count)) {
+      return;
+    }
+    AdvanceInputPacket(data, cont_next);
+    return;
+  }
+
   if (relative_offset < packet_first_frame_offset) {
     data->input_buffer_read_offset = (packet_index * kBitsPerPacket) + packet_first_frame_offset;
     relative_offset = packet_first_frame_offset;
@@ -1959,6 +1963,15 @@ void XmaContext::Decode(XMA_CONTEXT_DATA* data) {
                                                       packet_info.current_frame_size_);
 
   if (bits_to_copy == 0) {
+    // majistic-nx: recover zero-padded empty packet followed by a valid XMA2 packet.
+    if (auto next = majin::EmptyPacketSuccessor(
+            std::span<const uint8_t>(current_input_buffer, current_input_size),
+            static_cast<uint32_t>(packet_index), static_cast<uint32_t>(data->loop_count))) {
+      REXAPU_WARN("[Majin XMA recovery] context={} empty packet={} -> read={}",
+                  id(), packet_index, *next);
+      data->input_buffer_read_offset = *next;
+      return;
+    }
     REXAPU_ERROR("XmaContext {}: There are no bits to copy!", id());
     if (!LoopWholeBuffer(data, next_packet_index, current_input_packet_count)) {
       AdvanceInputPacket(data, next_packet_index);
