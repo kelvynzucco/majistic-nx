@@ -1,0 +1,2 @@
+# majistic-nx: SDK native CRT configuration (read by tools/post_codegen.py).
+[rexcrt]

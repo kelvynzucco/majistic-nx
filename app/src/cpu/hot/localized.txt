@@ -1,0 +1,1 @@
+# majistic-nx: localized hot functions (populated in Stage 7 via tools/localize_native.py).

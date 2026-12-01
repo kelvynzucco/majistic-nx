@@ -1,0 +1,1 @@
+# majistic-nx: hand-written native hot functions (populated only from Stage 7 real Switch profiles).

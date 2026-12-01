@@ -1,0 +1,313 @@
+# Majistic NX — Living Porting Plan (Step-by-Step)
+
+> **Target Game:** *Majin and the Forsaken Kingdom* (Xbox 360 — Title ID `4E4D0816`)
+> **Target Platform:** Nintendo Switch (Horizon OS, real hardware at **stock clocks**)
+> **Performance Goal:** Stable, locked **30 FPS** (`33.33 ms` frame budget, `swap interval 2`)
+> **Architecture Stack:** [`ReXGlue v0.10.0`](https://github.com/rexglue/rexglue-sdk) + [`ChanseyIsTheBest/renut_nx_ultimate_base`](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_base) (`reNut` + `plume` + `deko3d` + `uam`)
+
+---
+
+## How to Use This Living Document
+
+1. **Strict Stage Gating:** Never move to Stage `N + 1` until **every item in the Stage `N` Exit Gate** is verified and checked off.
+2. **Update As You Go:** Check off completed tasks (`- [x]`), record discovered XDK offsets, shader counts, census numbers, and real-hardware FPS measurements directly in this file (or linked notes under `docs/`), and append entries to the **Progress & Revision Log** at the bottom.
+3. **Real Hardware Is the Source of Truth:** PC builds and Ryujinx are functional/correctness proxies only. Performance decisions are validated exclusively on real Nintendo Switch hardware at **stock clocks** (`1020 MHz` CPU, official handheld/docked GPU profiles).
+4. **Zero-Asset Policy:** Never commit extracted game files, ISOs, `default.xex`, generated PPC C++ sources, shader microcode/DKSH binaries, or textures to Git.
+
+---
+
+## Stage Progress Dashboard
+
+| Stage | Name | Status | Gate Verified |
+| :---: | :--- | :---: | :---: |
+| **0** | Toolchain, Clean Base Import & Repository Hygiene | `Done` | [x] |
+| **1** | Essential Majin Patches, Manifests & Clean Codegen (PC) | `Not Started` | [ ] |
+| **2** | XDK D3D Device Layout, Hook Binding & PC Bring-Up (`reNut`) | `Not Started` | [ ] |
+| **3** | Clean-Room Shader Container Extraction & Switch DKSH Pipeline | `Not Started` | [ ] |
+| **4** | First Switch Build (`deko3d`) & Real-Hardware CPU/Boot Gate | `Not Started` | [ ] |
+| **5** | Visual Parity & HexaEngine Relief Hooks (Vanilla + Switch Cuts) | `Not Started` | [ ] |
+| **6** | Runtime Censuses, Guard Verification & Switch Tuning Keys | `Not Started` | [ ] |
+| **7** | Hot-Function Optimization, Busy-Wait Removal & SDK+App LTO/PGO | `Not Started` | [ ] |
+| **8** | Lean Switch UX, Media/Packaging, Soak Testing & Release | `Not Started` | [ ] |
+
+---
+
+## Stage 0 — Toolchain, Clean Base Import & Repository Hygiene
+
+**Objective:** Establish a clean, reproducible build environment and initialize the repository directly from `renut_nx_ultimate_base` with zero leftover game files from Beautiful Katamari and zero carry-over from `majistic-recomp`'s 29 PC `ReIGlue` patches.
+
+### Tasks
+- [x] **0.1 Verify host & Switch toolchains:**
+  - [x] Windows PC build tools verified: Visual Studio 2022 Community, VS-bundled Clang `19.1.5`, CMake `3.31.6`, Ninja `1.12.1`, Git Bash, Python `3.14.7` (`%LOCALAPPDATA%\Programs\Python\Python314\python.exe`, with `xxhash` + `Pillow` installed). *(Note: disable Windows App Execution Alias for `python.exe`/`python3.exe` or add Python314 ahead in `PATH`.)*
+  - [x] Switch toolchain via devkitPro (`C:\devkitPro`) verified: `devkitA64 r30-1` (`aarch64-none-elf-g++ 16.1.0`), `libnx 4.12.0-1`, `deko3d 0.5.0-1`, `switch-tools 1.13.1-1` (`elf2nro`, `nacptool`), `uam 1.1.0-2`, plus portlibs `switch-zlib 1.3.1-1`, `switch-libopus 1.3-2`, `switch-ffmpeg 7.1-5`.
+  - [ ] Optional debugging/inspection tools: RenderDoc (install if needed in Stage 5 for PC vs. Switch frame capture comparison) and Sphaira on the Switch (for Stage 4 39-bit forwarder).
+- [x] **0.2 Obtain read-only reference copies outside the repo:**
+  - [x] Cloned clean read-only `ChanseyIsTheBest/renut_nx_ultimate_base` at commit `9dde1bde` (`Ports 478-480`) outside `majistic-nx` (with base `README.md` preserved as `docs/base-README.md`).
+  - [x] Confirmed local extracted game copy exists outside `majistic-nx` (`Majin Recomp/game-data`, PAL `0.0.0.3` `67BD87EF` chosen as primary bring-up edition; dual-edition NTSC-U deferred to Stage 8).
+- [x] **0.3 Import the clean `renut_nx_ultimate_base` skeleton into `majistic-nx`:**
+  - [x] Copied clean base tree (`app/`, `sdk/`, `tools/`, `dist/`, `docs/`, `shaders/`, `pgo/`, `pgo-inplace/`, `LICENSE`, `THIRD_PARTY_NOTICES.md`) without Katamari's git history, preserving `README.md` and `docs/PORTING_PLAN.md`.
+  - [x] Tightened `.gitignore` to strictly block all game data (`game_root/`, `game-data*/`, `*.xex`, `*.xexp`, `*.pak`, `*.knl`, `*.wmv`, `*.xsh`, `*.xpso`, `*.xpl`, `*.vkpc`, `*.dksh`, `*.nro`, `*.elf`, `*.gcda` outside tracked profiles).
+- [x] **0.4 Strip all Beautiful Katamari game-layer artifacts:**
+  - [x] Removed Katamari-only code/tools/configs/icons/forwarder/PGO blobs (`katamari_stage_diag.cpp`, `katamari_wmv_ffmpeg.cpp`, `katamari_switch*.toml`, `katamari_builtin_config.h.in`, `dist/switch/katamari-nx/`, `tools/*katamari*`, `tools/forwarder/katamari_*`, `tools/switch/icon/katamari_icon.jpg`, and 759 Katamari `.gcda` files in `pgo/` + `pgo-inplace/`).
+  - [x] Renamed & cleaned `app/src/katamari_keys.cpp` → `app/src/majin_keys.cpp`; replaced built-in Switch config wiring in `app/CMakeLists.txt`, `app/src/renut_app.h`, and `app/src/game_menu.cpp` with `MAJIN_BUILTIN_CONFIG` (`majin_switch_defaults.toml`, `majin_switch.toml`, `majin_builtin_config.h.in`, `msaa_level = 1`, `frame_cap = "30"`, `four_core_mode = true`).
+  - [x] Reset `app/renut_config.toml`, `app/overrides.toml`, `app/config/renut_funcs.toml`, `app/config/renut_hooks.toml`, `app/config/renut_crt.toml`, `app/indirect_promotions.txt`, and `app/src/cpu/hot/{hand,localized,localized_bulk}.txt` (all 8 TOMLs verified via Python `tomllib`).
+- [x] **0.5 Build host `deko3d` tools:**
+  - [x] Built standalone `out/deko3d_tools/spirv-cross-build/spirv-cross.exe` (KhronosGroup/SPIRV-Cross `13096d4`, VS Clang 19.1.5) and SwitchWakerHD-patched `out/deko3d_tools/uam-build/uam.exe` (`uam 1.1.0`, devkitPro MSYS2 GCC 16.2.0 + bundled runtime DLLs); both verified with exit code `0` from plain PowerShell.
+- [x] **0.6 Confirm CMake cross-compilation hygiene:**
+  - [x] Audited `app/CMakeLists.txt`, `app/cmake/*.cmake`, and `sdk/CMakeLists.txt`: zero `CMAKE_HOST_SYSTEM_PROCESSOR` / `-march=x86` / `-mavx` leaks.
+  - [x] Confirmed `REXGLUE_SWITCH_NVK` defaults to `OFF` (`PLUME_SWITCH_NVK_LINK = OFF`) — Switch builds strictly target `deko3d` only.
+
+### Stage 0 Exit Gate
+- [x] All required PC + devkitA64/deko3d/uam tools are verified in PATH/environment.
+- [x] Clean `renut_nx_ultimate_base` tree is in `majistic-nx` with 100% of Katamari-specific build/config/PGO files removed.
+- [x] Host `out/deko3d_tools` (`SPIRV-Cross` + `uam`) built cleanly and verified standalone.
+- [x] `git status` confirms zero copyrighted game files or generated artifacts are tracked.
+
+---
+
+## Stage 1 — Essential Majin Patches, Manifests & Clean Codegen (PC)
+
+**Objective:** Port only the minimal Majin-required non-graphical fixes onto the clean ReXGlue v0.10.0 SDK, generate all 34,247 PPC functions cleanly with `renut_nx_ultimate_base`'s post-codegen pipeline, and verify calling-convention safety before running anything on Switch.
+
+### Tasks
+- [ ] **1.1 Triage and apply ONLY the 4–5 Majin-critical non-graphical SDK patches (do NOT touch the 29 PC `ReIGlue` patches):**
+  - Check whether `renut_nx_ultimate_base`'s codegen/post-codegen already removes `volatile` on guest memory accessors; apply `codegen-nonvolatile-memory-accessors.patch` only if still needed.
+  - Port `xma-context.patch` + `empty_packet_recovery.h` (prevents Majin XMA2 empty-packet decode failures).
+  - Port `xma-multistream-skip.patch` + `xma_packet_nav.h` (fixes looping BGM multi-stream `skip_count` navigation).
+  - Port `xgetlanguage-user-language.patch` (explicit language selection).
+  - Evaluate `shared-memory-watch-page-bitmask.patch` only if the active memory-watch path in `sdk/` still uses ReXGlue `SharedMemory` watch buckets.
+- [ ] **1.2 Create Majin's codegen manifest and overrides:**
+  - Create `app/renut_manifest.toml` pointing to the local single-edition `default.xex`.
+  - Port the verified Majin function seeds and dispatch tables from `majistic-recomp` (`analysis-overrides.toml`, `dispatch-thunks.toml`, `member-dispatch-thunks.toml`, `dispatch-variants.toml`, `probes.toml`).
+  - Document the chosen edition, Title ID (`4E4D0816`), Media ID, and XDK build version in `docs/majin-notes.md`.
+- [ ] **1.3 Run code generation and full post-codegen passes:**
+  - Execute `tools/codegen.ps1` (or `tools/build_host.bat` codegen step) and verify `0` unresolved branch targets across all 34,247 functions.
+  - Note: confirm how the large function `0x82B0D200` (`1,357,332` bytes) is split/handled by `renut_nx_ultimate_base`'s codegen without errors.
+  - Run `python tools/post_codegen.py` in full.
+- [ ] **1.4 Run mandatory static safety scans on generated code:**
+  - Run `python tools/built_ptr_scan.py` to detect any code address built via `lis + addi/ori` missing a function entry; register every valid callback in `app/overrides.toml`.
+  - Run `python tools/cc_entry_census.py` and `python tools/cc_exit_census.py` to validate Xbox 360 calling-convention assumptions for future machine copies (`SASRT_REG_LIVENESS_EXIT_ABI`). Record results in `docs/majin-notes.md`.
+
+### Stage 1 Exit Gate
+- [ ] Only the 4–5 approved Majin patches are applied to `sdk/` (and documented).
+- [ ] Full codegen + `post_codegen.py` succeed with `0` unresolved targets.
+- [ ] `built_ptr_scan.py`, `cc_entry_census.py`, and `cc_exit_census.py` have been run and their findings documented in `docs/majin-notes.md`.
+
+---
+
+## Stage 2 — XDK D3D Device Layout, Hook Binding & PC Bring-Up (`reNut` Intermediary)
+
+**Objective:** Adapt `reNut`'s Direct3D-level hooks to Majin's exact XDK build and boot Majin into gameplay on the PC `reNut` (Vulkan) build to validate game logic, D3D struct offsets, and delta chains before moving to Switch.
+
+### Tasks
+- [ ] **2.1 Identify Majin's XDK version and inspect its D3D9 device layout:**
+  - Inspect Majin's generated D3D functions against `docs/xdk-notes.md` and `app/src/renut_engine/gpu/d3d.h`.
+  - Verify exact byte offsets in `d3d.h`'s `Device` struct for `m_Constants` (vertex float constants, pixel float constants, bool/loop constants), fetch constants, and private state.
+  - Fix any XDK struct mismatches centrally in `d3d.h` (never ad-hoc per draw path).
+- [ ] **2.2 Audit LTCG signatures and bind Majin's D3D hooks:**
+  - For every D3D function hooked by `reNut`, inspect which argument registers (`r3`–`r10`) the generated Majin code actually reads (LTCG-linked XDK libraries often drop constant arguments).
+  - Bind all `reNut` D3D hook addresses to Majin's single-edition addresses and document every mapping in `docs/majin-notes.md`.
+- [ ] **2.3 Create minimal Majin app layer (`app/src/majin_*`) & TOML config:**
+  - Create clean `majin_keys.cpp` and minimal startup/input/save plumbing without bringing in PC-only Win32 code, ImGui desktop menus, or `4096/8192 MB` cache limits.
+  - Check which thread reads controller input (to decide whether `banjo_late_input` stays on or must be turned off).
+- [ ] **2.4 Boot and reach gameplay on PC (`tools/build_host.bat` → `tools/run_pc.ps1`):**
+  - Resolve any missing kernel imports, filesystem/VFS issues, or XAM/save blockers.
+  - Verify delta layout integrity in logs: confirm `"delta layout guard ... retired"` (zero layout errors) and `--banjo_renut_snapshot_deltas_verify=true` reports `0 differ`.
+  - Confirm XMA2 audio plays cleanly (including looping title BGM) and saves read/write cleanly.
+
+### Stage 2 Exit Gate
+- [ ] PC `reNut` build compiles cleanly and boots Majin from startup → title screen → active 3D gameplay.
+- [ ] `"delta layout guard ... retired"` passes with zero struct-layout errors.
+- [ ] Snapshot delta verification reports `0` differences across gameplay draws.
+- [ ] Controls, saves, and XMA2 audio work without crashes or stalls on PC.
+
+---
+
+## Stage 3 — Clean-Room Shader Container Extraction & Switch DKSH Pipeline
+
+**Objective:** Build a 100% clean-room extractor that recovers ALL full D3D9/Xenos shader containers from Majin's local game files and pre-translates them into the Switch `deko3d` shader package (`deko3d_glsl.bin`) and precompiled DKSH cache.
+
+### Tasks
+- [ ] **3.1 Build Majin's clean-room shader container extractor (`tools/majin_shader_files.py`):**
+  - Reuse the exact 5 known shader sources already discovered in `majistic-recomp`'s `shader_recipes.json`:
+    - `system/HexaEngineXbox.knl`
+    - `KB/package/start.pak`
+    - `KB/package/eff.pak`
+    - `KB/package/static.pak`
+    - `loaded-image.bin` / `default.xex`
+  - Also scan ALL remaining files in the game folder for Xenos shader container headers (`flags 0x102A11xx`) so zero late-game shaders are missed (preventing invisible geometry in unvisited zones).
+  - **Key adaptation:** extract full **D3D9/Xenos shader containers** (headers + constant tables + microcode) required by `reNut`'s `XenosRecomp`, rather than raw `.xsh` microcode blobs.
+- [ ] **3.2 Translate all Majin shaders for `deko3d`:**
+  - Dump all containers into `out/renut_shader_dump`.
+  - Run `powershell -File tools\switch_shaders.ps1` (`XenosRecomp` → HLSL → SPIR-V → GLSL for `deko3d`) and resolve any translator errors or unsupported Xenos instructions on Majin's ~242–274 shaders.
+  - Run `python tools\renut_release_shaders.py` to generate the release shader table + external `deko3d_glsl.bin` (keeping the NRO clean of game shaders).
+- [ ] **3.3 Collect runtime shader variant list & prebuild DKSH cache:**
+  - Run gameplay/cutscene routes (optionally reusing `majistic-recomp`'s demo/cutscene traversal ideas) to capture the `reNut` pipeline/variant list (covering draws with >4 vertex fetches so `renut_fetch_spec_hi_fallback` is `0`).
+  - Precompile the Switch **DKSH** cache using `python tools/deko3d_variant_cache.py` so the Switch does not stall compiling shaders during gameplay.
+
+### Stage 3 Exit Gate
+- [ ] Every shader container across `default.xex`, `.knl`, and all `.pak` files is extracted locally with zero missing draws in tested gameplay scenes.
+- [ ] `tools/switch_shaders.ps1` and `tools/renut_release_shaders.py` succeed with `0` translation/compilation errors.
+- [ ] Precompiled **DKSH** variant cache builds cleanly via `tools/deko3d_variant_cache.py`.
+
+---
+
+## Stage 4 — First Switch Build (`deko3d`) & Real-Hardware CPU/Boot Gate
+
+**Objective:** Build the first Switch `.nro` (`everyday` build, `deko3d` only), deploy it to real Nintendo Switch hardware under a **39-bit Sphaira forwarder (4-core mode)**, and validate boot, memory safety, audio, controls, and baseline **stock-clock CPU frame time** before investing in deeper visual/optimization work.
+
+### Tasks
+- [ ] **4.1 Configure Switch build & SD layout:**
+  - Create `app/majin_switch.toml` and `dist/switch/majistic-nx/` (`majin.toml`, icon, SD layout `sdmc:/switch/majistic-nx/`).
+  - Set safe Switch memory limits: enable `renut_nx_ultimate_base`'s memory governor and cap GPU texture memory / eviction around **`256–384 MB`**; verify `renut_record_heap_mb`, `renut_ring_sink_mb`, and `renut_vertices_scratch_mb` fit comfortably without heap exhaustion.
+  - Configure `titledemo1.wmv` bypass (or startup skip) so software WMV3 decoding does not stall the title screen.
+- [ ] **4.2 Build the everyday Switch NRO (`tools/build_switch.bat`):**
+  - Confirm `deko3d` only (no NVK), `8 MB` pooled guest thread stacks (`switch_guest_stack_mb = 8`), and `0x3B` time-sliced guest thread priority.
+  - Optionally run a quick smoke check in Ryujinx before copying to the console.
+- [ ] **4.3 Deploy and test on real Switch hardware (39-bit Sphaira forwarder):**
+  - Copy `majistic-nx.nro`, `majin.toml`, `deko3d_glsl.bin`, prebuilt DKSH cache, and locally extracted `game_root/` to `sdmc:/switch/majistic-nx/`.
+  - Create a **39-bit Address Space forwarder** via Sphaira to unlock full RAM (~3.2 GB) and **4 CPU cores**.
+  - Validate on hardware: boot → title screen → gameplay, HID controller input (confirm `banjo_late_input` does not throttle framerate), XMA2 audio playback, and crash-safe save creation/loading.
+- [ ] **4.4 Measure baseline stock-clock CPU & frame times on hardware (Go/No-Go Checkpoint):**
+  - Record 10-second `reNut` wall-clock FPS, game-thread CPU ms, render-thread CPU ms, draw calls/frame, and free heap across indoor and dense outdoor foliage areas at **stock clocks** (`1020 MHz` CPU).
+  - Record all baseline numbers in `docs/majin-notes.md`.
+
+### Stage 4 Exit Gate
+- [ ] `majistic-nx.nro` boots cleanly to playable 3D gameplay on **real Switch hardware** via 39-bit forwarder (4 cores active).
+- [ ] Zero OOM crashes; free heap and texture memory stay stable across zone transitions.
+- [ ] Controls, saves, and XMA2 audio function cleanly on real hardware.
+- [ ] Baseline stock-clock CPU/GPU profiling metrics are recorded in `docs/majin-notes.md`.
+
+---
+
+## Stage 5 — Visual Parity & HexaEngine Relief Hooks (Vanilla + Switch Cuts)
+
+**Objective:** Fix every vanilla rendering discrepancy against the PC build, then wire Majin's lean reverse-engineered relief hooks (`draw_distance`, `SysKemumaki`, `skip_intro_logos`) and Switch resolution/pacing defaults to protect the 30 FPS floor.
+
+### Tasks
+- [ ] **5.1 Audit & fix vanilla HexaEngine rendering parity:**
+  - Compare Switch screenshots against the PC `reNut` build across title, shadows, outdoor foliage, water/barriers, lighting, and 2D HUD.
+  - Use RenderDoc captures (PC vs. Ryujinx) to diagnose any visual discrepancy before touching renderer code.
+  - Specifically verify:
+    - Vanilla `1024×1024` depth-only shadow maps (`clip_disable`, `vtx_xy_fmt`) and `SSSM` character silhouette pass.
+    - Vanilla foliage alpha-test & dither (`CMaterial` `blend_mode` `1` and `3`).
+    - Only enable `docs/off-by-default.md` section 1 visual fixes if an A/B capture confirms Majin hits that exact fault.
+- [ ] **5.2 Port Majin's lean performance-relief hooks from `majistic-recomp`:**
+  - Port `src/draw_distance.cpp` (`majin_draw_distance_scale`): keep quadratic instanced-foliage scaling (`mapXXX_ins`), default to **`0.5–0.75`** in handheld mode (allow tuning lower if dense foliage zones dip below 30 FPS).
+  - Port `src/post_effects.cpp` (`SysKemumaki` hook at `sub_821A00E0`): expose DoF (`+0x448`) and Glare/Bloom (`+0x3A4`) toggles, **disabled by default on Switch** to save full-screen passes and GM20B fillrate.
+  - Port `majin_skip_intro_logos` from `src/timing.cpp` (without any 60 FPS code) and `src/language.cpp` (independent text/voice selection).
+  - *If porting cutscene fast-forward from `src/cutscene.cpp`:* remove or `#if defined(_WIN32)`-guard `<windows.h>` and `GetAsyncKeyState` first.
+- [ ] **5.3 Settle Switch display, resolution & frame-pacing defaults:**
+  - Keep **MSAA off (`msaa_level = 1`)** and **SMAA off by default** (if SMAA is offered as an optional docked toggle, identify Majin's final composite PS via `banjo_renut_diag_draw_log_s` for `banjo_renut_smaa_after_ps`).
+  - Configure default handheld resolution (`960×544` or `720×400` / dynamic resolution, 16-pixel aligned) and docked resolution (`1280×720` or dynamic up to `720p`).
+  - Configure official handheld GPU profile (`0x92220008` / `460.8 MHz`) via `apmSetPerformanceConfiguration` where appropriate, while continuing to verify stock-clock stability.
+  - Lock frame pacing to **30 FPS (`swap interval 2`)**.
+
+### Stage 5 Exit Gate
+- [ ] Switch rendering matches vanilla Xbox 360 / PC `reNut` output with zero severe visual glitches (shadows, foliage, alpha effects, UI all intact).
+- [ ] `draw_distance`, `SysKemumaki` (DoF/Bloom off by default), `skip_intro_logos`, and language hooks work cleanly via `majin.toml`.
+- [ ] Handheld/docked resolution targets and strict 30 FPS pacing (`swap interval 2`) are verified on real Switch hardware.
+
+---
+
+## Stage 6 — Runtime Censuses, Guard Verification & Switch Tuning Keys
+
+**Objective:** Systematically run `renut_nx_ultimate_base`'s census suite on Majin gameplay so every CPU, float, audio, threading, and render-thread optimization is enabled **strictly on empirical evidence** with zero regressions.
+
+### Tasks
+- [ ] **6.1 Run the full PC census suite on heavy Majin gameplay/combat/physics scenes:**
+  - Run `tools/cg13_census.ps1` with `--ssasr_renut_host50_census=true`, `--ssasr_submit_worker=true`, `--banjo_renut_snapshot_deltas_verify=true`, `--renut_delta_layout_guard_looks=32`, `--audio_channel_census=true`, and `--banjo_diag_indirect_census=...`.
+  - Document every counter, call site, and verdict in `docs/majin-near-exact.md`.
+- [ ] **6.2 Validate `BLUR_FPCR_ONE_MODE` (CG-13 denormal flush):**
+  - If `0` denormal hits across all gameplay windows: keep `BLUR_FPCR_ONE_MODE=ON` on Switch (major CPU win).
+  - If non-zero: inspect each site to determine whether it is harmless decay or physics/division-sensitive before deciding.
+- [ ] **6.3 Generate Majin's indirect-call promotions:**
+  - Run `python tools/indirect_promotions.py --census <scene_files> --gen app/generated` to create Majin's `app/indirect_promotions.txt`.
+- [ ] **6.4 Run Audio Stereo Mix Census (potential free CPU gain):**
+  - Check `[audio] channels with sound` with default surround vs. `audio_speaker_config = 1` (analog stereo).
+  - If Majin drops center/LFE/rear channels and mixes 2-channel stereo natively, enable `audio_speaker_config = 1` + calibrate `audio_stereo_frame_gain` and verify FPS gain on console.
+- [ ] **6.5 Settle render-thread turn-offs from gameplay logs:**
+  - Inspect gameplay-only logs and configure `ultimate_renut_replay_inherit_same`, `sasrt_gpu_skip_inert_draws`, `banjo_renut_tags_check` (`32` vs `256`), `banjo_renut_stream_redeem`, and `switch_perf_count_calls = false` (for player TOML).
+- [ ] **6.6 Evaluate near-exact, stack-elision, loose-barrier & threading switches (only enable what clears census + guard):**
+  - Evaluate `BLUR_NEAR_EXACT` (`BLUR_NX_ONLY` / `BLUR_NX_SKIP`), `BLUR_NX_R1_ASSUME=1`, `BLUR_LOCALIZE_ABI_TRUST=1`, and `SSASR_CALL_RELOADS=1`.
+  - Run `SSASR_STALE_CENSUS=ON` before enabling any stack-frame elision (`BANJO_GEN_LR_MOVES_ELIDE`, `BANJO_GEN_NV_SAVES_ELIDE`, `BANJO_GEN_BACK_CHAIN_ELIDE`, `SASRT_HOT_LR_ELIDE`) and verify with lockstep frame capture.
+  - If testing `REX_SSASR_LOOSE_BARRIERS`, run `tools/find_self_loops.py` on the Switch ELF and populate `app/config/loose_barriers_keep.txt` until zero accidental infinite spin-loops exist.
+  - Verify merged vector loads (`-DRENUT_HOT_MERGED_LOADS_VERIFY=ON` → `0 differ`).
+  - Enable only the threading keys whose census thresholds pass (`kernel_handle_lookup_striped`, `kernel_critsec_direct_futex`, `thread_mutant_acquire_fast`, `thread_event_pulse_exact`, and test `REX_THREADING_HORIZON_WAITS` via console ABBA if waits show up in profiles).
+  - Confirm `renut_fetch_spec_hi_fallback` is `0` with the updated DKSH cache.
+- [ ] **6.7 Run Guard Build Verification (`tools/run_pc_verify.ps1` + `tools/build_switch_guard.bat`):**
+  - Verify `0` unexpected differences on both PC and ARM64 guard builds with all cleared switches active.
+
+### Stage 6 Exit Gate
+- [ ] `docs/majin-near-exact.md` records every census count and pass/fail verdict.
+- [ ] Every enabled optimization passes PC verify + ARM guard build with `0` real regressions.
+- [ ] Console A/B tests on real Switch hardware confirm net frame-time gain (no switch kept if console A/B shows regression).
+
+---
+
+## Stage 7 — Hot-Function Optimization, Busy-Wait Removal & SDK+App LTO/PGO
+
+**Objective:** Close any remaining frame-time gap on real Nintendo Switch hardware at stock clocks using hardware profiling, busy-wait elimination, verified machine copies, and a final SDK-inclusive **LTO + PGO** build.
+
+### Tasks
+- [ ] **7.1 Profile real Switch hardware in heaviest Majin scenes:**
+  - Profile dense outdoor foliage areas (e.g., `map107` / `map407` / `map409`), heavy combat with Majin + multiple enemies, and area transitions at stock clocks (`1020 MHz` CPU).
+  - Identify top CPU hotspots (game thread, worker threads, render thread, audio thread).
+- [ ] **7.2 Eliminate HexaEngine busy-waits:**
+  - Identify any guest spin-loops waiting on GPU, vblank, or worker completion in the console profile and replace them with real address/event waits so CPU cores are freed instead of burned.
+- [ ] **7.3 Apply machine-optimized hot function copies in verified batches:**
+  - Run `tools/localize_native.py` and `tools/switch_hot_bulk.py --merge` on sampled functions (monitoring NRO size and free heap).
+  - Verify every batch with `tools/run_pc_verify.ps1` (`0` differences) and a poison-dead guard run (`banjo_hot_poison_dead = true`).
+  - Only write hand-optimized native C++ replacements (logged in `hand.txt`) for hotspots proven on **real Switch hardware profiles** that still exceed the 30 FPS budget.
+- [ ] **7.4 Freeze code & run SDK-inclusive LTO + PGO training on real Switch hardware:**
+  - Lock codegen flags (including final `BLUR_FPCR_ONE_MODE` and `SASRT_HOT_IN_PLACE=ON`).
+  - Build the instrumented PGO NRO, play a representative training session on real Switch hardware (title, outdoor exploration, dense foliage, combat, cutscenes), and collect `.gcda` profiles into `pgo-inplace/`.
+  - Build the final optimized NRO (`-DBANJO_PGO=use -DBANJO_SWITCH_LTO=ON -DBANJO_RENUT_RELEASE_SHADERS=ON` via `tools/build_switch_release.bat`).
+- [ ] **7.5 Re-benchmark final LTO+PGO NRO on real Switch hardware at stock clocks:**
+  - Verify locked **30 FPS (`33.33 ms`)** wall-clock performance across light, average, and worst-case combat/foliage scenes in handheld and docked modes.
+  - Confirm `renut_play.toml` (diagnostics off) has zero stutter and stable frame pacing.
+
+### Stage 7 Exit Gate
+- [ ] Top CPU hotspots and busy-waits are resolved and verified against the guard build (`0` regressions).
+- [ ] Final `LTO + PGO + RELEASE_SHADERS` NRO is built from real-hardware PGO data with no post-training source drift.
+- [ ] Real Switch hardware sustains **stable 30 FPS at stock clocks** in target handheld and docked configurations.
+
+---
+
+## Stage 8 — Lean Switch UX, Media/Packaging, Soak Testing & Release
+
+**Objective:** Deliver a clean, player-ready Nintendo Switch package with a minimalist quick menu, safe saves, clean-room media/installer tooling, and campaign-wide hardware soak testing.
+
+### Tasks
+- [ ] **8.1 Implement lean in-game Quick Menu (button combo, e.g. Hold `L+R+Minus` or `A+B+X+Y+L+R`):**
+  - Handheld & Docked resolution presets
+  - Draw Distance (`0.5x` – `1.0x`)
+  - Post-Effects toggles (Depth of Field Off/On, Bloom Off/On)
+  - Text & Voiceover Language
+  - Button Layout (Switch / Xbox)
+  - FPS / Frametime Counter
+  - Save Settings (`majin.toml`) & Clean Exit
+- [ ] **8.2 Finalize `titledemo1.wmv` and optional media compression:**
+  - Decide between clean title-demo skip vs. local H.265 transcoding for Switch's hardware NVDEC decoder (reference: `culdcept-nx` ASF WMV3 flow in `docs/media-compression.md`).
+  - Optionally evaluate LZ4/ZXC packing or Opus audio re-encoding in the local installer only if SD footprint or load time benefits materially without hurting audio/CPU.
+- [ ] **8.3 Full campaign & stability soak test on real Switch hardware:**
+  - Test multiple hours across zones, boss fights, cutscenes (`DEMO`), sleep/wake cycles (confirm sleep time does not break game timers), save/reload cycles, and crash-safe `save_backup/` recovery.
+- [ ] **8.4 Dual-edition support (PAL `0.0.0.3` + NTSC-U `0.0.0.2`) *(Optional after primary edition is rock solid)*:**
+  - Apply the verified `-0x70` shift law above `0x821C0000` (from `majistic-recomp`'s `edition_offsets.h`) to support both regional releases cleanly.
+- [ ] **8.5 Clean-room Web Installer & Release Package:**
+  - Fork/configure [`ChanseyIsTheBest/renut_nx_ultimate_installer`](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_installer) with Majin's `game.json` and `tools/make_release.py` so users generate `deko3d_glsl.bin`, the DKSH cache, and `sdmc:/switch/majistic-nx/` strictly from their own disc in the browser.
+  - Verify installer output matches PC tool output byte-for-byte and confirm **zero copyrighted assets** exist in the repository or release artifacts.
+
+### Stage 8 Exit Gate
+- [ ] Quick menu, `majin.toml` persistence, crash-safe saves, and sleep/wake behave cleanly on real Switch hardware.
+- [ ] Multi-area campaign soak test passes without crashes, memory leaks, or audio dropouts at stock clocks.
+- [ ] Clean-room release package (and optional browser installer) verified with zero game assets distributed.
+
+---
+
+## Progress & Revision Log
+
+| Date | Stage | Summary of Updates / Decisions |
+| :--- | :---: | :--- |
+| 2026-12-01 | Pre-Stage 0 | Initial living porting plan created targeting `renut_nx_ultimate_base` (`reNut` + `plume` + `deko3d`) for locked 30 FPS at stock clocks on real Nintendo Switch hardware. |
+| 2026-12-01 | Stage 0 | Stage 0 Exit Gate **PASSED**: verified devkitPro (`devkitA64 r30-1` / GCC `16.1.0`, `libnx 4.12.0`, `deko3d 0.5.0`, `switch-tools`, `uam 1.1.0`), installed portlibs (`switch-zlib`, `switch-libopus`, `switch-ffmpeg`), and built standalone host `out/deko3d_tools` (`spirv-cross.exe` + SwitchWakerHD-patched `uam.exe`). Ready to commit Stage 0 and begin Stage 1. |

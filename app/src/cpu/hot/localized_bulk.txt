@@ -1,0 +1,1 @@
+# majistic-nx: bulk localized hot functions (populated in Stage 7 via tools/switch_hot_bulk.py).

@@ -1,0 +1,9 @@
+# majistic-nx: fixed Nintendo Switch defaults compiled into the NRO (applied before majin.toml).
+# Stage 0 baseline stub — refined during Stages 4-7 from real Switch hardware profiling.
+
+banjo_renderer = "renut"
+masseffect_renderer_native = false
+switch_guest_stack_mb = 8
+switch_perf_count_calls = false
+msaa_level = 1
+banjo_renut_smaa = false

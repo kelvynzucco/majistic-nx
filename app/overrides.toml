@@ -1,0 +1,4 @@
+# majistic-nx: function overrides & indirect-call boundaries for Majin and the Forsaken Kingdom.
+# Populated in Stage 1 from majistic-recomp's verified overrides + built_ptr_scan.py.
+
+[functions]

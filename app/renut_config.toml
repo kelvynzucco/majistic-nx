@@ -1,0 +1,35 @@
+# majistic-nx (Majin and the Forsaken Kingdom, Title ID 4E4D0816) - ReXGlue codegen configuration.
+# Keeps the base's internal target name "renut" so CMake, post-codegen passes, and renderer glue
+# work unchanged; user-facing NRO and SD folder are majistic-nx.
+
+includes = [
+  "config/renut_funcs.toml",
+  "config/renut_hooks.toml",
+  "overrides.toml",
+]
+
+# Universal game-independent codegen optimization keys from renut_nx_ultimate_base:
+cr_as_local = true
+ctr_as_local = true
+xer_as_local = true
+reserved_as_local = true
+skip_msr = true
+dform_disp_split = true
+fctiwz_inline = true
+fcti_inline = true
+dcbt_prefetch = true
+rotate_word_shifts = true
+fp_compares_modeless = true
+fp_mode_lookahead = true
+fp_mode_lookahead_past_branch = true
+fp_copy_pairs = true
+fp_copy_forwarding = true
+div_inline = true
+fp_moves_modeless = true
+
+# Per-game register-diet keys — keep OFF until Majin's own Stage 1 audit completes:
+non_volatile_as_local = false
+non_volatile_as_local_keep = ["v64-v127"]
+elide_lr_stores = false
+non_argument_as_local = false
+non_argument_as_local_keep = []

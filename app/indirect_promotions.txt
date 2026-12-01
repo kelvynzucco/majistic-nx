@@ -1,0 +1,1 @@
+# majistic-nx: indirect call promotions (generated in Stage 6 via tools/indirect_promotions.py).
