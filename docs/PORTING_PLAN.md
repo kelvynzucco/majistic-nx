@@ -96,7 +96,12 @@
 
 ## Stage 2 — XDK D3D Device Layout, Hook Binding & PC Bring-Up (`reNut` Intermediary)
 
-**Objective:** Adapt `reNut`'s Direct3D-level hooks to Majin's exact XDK build and boot Majin into gameplay on the PC `reNut` (Vulkan) build to validate game logic, D3D struct offsets, and delta chains before moving to Switch.
+**Objective:** Adapt `reNut`'s Direct3D-level hooks to Majin PAL (`0.0.0.3`)'s exact XDK build (**`2.0.11164.0`**) and boot Majin into gameplay on the PC `reNut` (Vulkan) build to validate game logic, D3D struct offsets, and delta chains before moving to Switch.
+
+> **Next Session Quick-Start Notes (Ready from Stage 1):**
+> * Host toolchain, devkitPro (`devkitA64` / `libnx` / `deko3d` / `uam` + portlibs), `out/deko3d_tools` (`spirv-cross.exe` + patched `uam.exe`), `sdk/out/win-amd64/rexglue.exe`, `app/assets/default.xex` (PAL `0.0.0.3`), and `out/renut_image.bin` are already built and ready locally.
+> * Majin PAL uses **XDK `2.0.11164.0`** — start Task 2.1/2.2 by running `tools/xdk_sigmatch.py` with `tools/xdk_2.0.11164_sigs.json` and reading `docs/xdk-notes.md`.
+> * Re-run `python tools/post_codegen.py` once before the first Stage 2 PC compile so the 4 callbacks added to `app/overrides.toml` (`34,251` total functions) have all post-codegen passes applied.
 
 ### Tasks
 - [ ] **2.1 Identify Majin's XDK version and inspect its D3D9 device layout:**
