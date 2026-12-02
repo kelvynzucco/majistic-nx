@@ -127,7 +127,7 @@
 **Objective:** Build a 100% clean-room extractor that recovers ALL full D3D9/Xenos shader containers from Majin's local game files and pre-translates them into the Switch `deko3d` shader package (`deko3d_glsl.bin`) and precompiled DKSH cache.
 
 ### Tasks
-- [ ] **3.1 Build Majin's clean-room shader container extractor (`tools/majin_shader_files.py`):**
+- [x] **3.1 Build Majin's clean-room shader container extractor (`tools/majin_shader_files.py`):**
   - Reuse the exact 5 known shader sources already discovered in `majistic-recomp`'s `shader_recipes.json`:
     - `system/HexaEngineXbox.knl`
     - `KB/package/start.pak`
@@ -136,18 +136,18 @@
     - `loaded-image.bin` / `default.xex`
   - Also scan ALL remaining files in the game folder for Xenos shader container headers (`flags 0x102A11xx`) so zero late-game shaders are missed (preventing invisible geometry in unvisited zones).
   - **Key adaptation:** extract full **D3D9/Xenos shader containers** (headers + constant tables + microcode) required by `reNut`'s `XenosRecomp`, rather than raw `.xsh` microcode blobs.
-- [ ] **3.2 Translate all Majin shaders for `deko3d`:**
+- [x] **3.2 Translate all Majin shaders for `deko3d`:**
   - Dump all containers into `out/renut_shader_dump`.
-  - Run `powershell -File tools\switch_shaders.ps1` (`XenosRecomp` → HLSL → SPIR-V → GLSL for `deko3d`) and resolve any translator errors or unsupported Xenos instructions on Majin's ~242–274 shaders.
+  - Run `powershell -File tools\switch_shaders.ps1` (`XenosRecomp` → HLSL → SPIR-V → GLSL for `deko3d`) and resolve any translator errors or unsupported Xenos instructions on Majin's ~242–274 shaders (`736` full containers: `711` static + `25` runtime-compiled, `736/736` compiled with `0` failures).
   - Run `python tools\renut_release_shaders.py` to generate the release shader table + external `deko3d_glsl.bin` (keeping the NRO clean of game shaders).
-- [ ] **3.3 Collect runtime shader variant list & prebuild DKSH cache:**
+- [x] **3.3 Collect runtime shader variant list & prebuild DKSH cache:**
   - Run gameplay/cutscene routes (optionally reusing `majistic-recomp`'s demo/cutscene traversal ideas) to capture the `reNut` pipeline/variant list (covering draws with >4 vertex fetches so `renut_fetch_spec_hi_fallback` is `0`).
-  - Precompile the Switch **DKSH** cache using `python tools/deko3d_variant_cache.py` so the Switch does not stall compiling shaders during gameplay.
+  - Precompile the Switch **DKSH** cache using `python tools/deko3d_variant_cache.py` so the Switch does not stall compiling shaders during gameplay (`1,338/1,338` variants compiled, `0` failed, `14,496 KB`).
 
 ### Stage 3 Exit Gate
-- [ ] Every shader container across `default.xex`, `.knl`, and all `.pak` files is extracted locally with zero missing draws in tested gameplay scenes.
-- [ ] `tools/switch_shaders.ps1` and `tools/renut_release_shaders.py` succeed with `0` translation/compilation errors.
-- [ ] Precompiled **DKSH** variant cache builds cleanly via `tools/deko3d_variant_cache.py`.
+- [x] Every shader container across `default.xex`, `.knl`, and all `.pak` files is extracted locally with zero missing draws in tested gameplay scenes.
+- [x] `tools/switch_shaders.ps1` and `tools/renut_release_shaders.py` succeed with `0` translation/compilation errors.
+- [x] Precompiled **DKSH** variant cache builds cleanly via `tools/deko3d_variant_cache.py`.
 
 ---
 

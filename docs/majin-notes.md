@@ -91,3 +91,35 @@ None of the 29 `ReIGlue` / PC visual patches from `majistic-recomp` are ported. 
 * **Frame pacing (`--frame_cap=30`):** locked **`29.99 fps`** (`mean 33.34 ms`, render thread mean `2.36 ms`, GPU mean `2.72 ms`) — **PASS**.
 * **CPU generated-code self-checks (`[verify]`):** `2,819,205,990` flush-mode flow checks (`0` switches), `780,487,095` RO constant folds + `10,023,574` PCR checks (`0 differ`), `2,956,265,522` `r1` mirror checks (`0 differ`), `20,167,855` stack forwards (`0 differ`) — **PASS**.
 * **Audio, controls & saves:** XMA2 frame cache `4,147` frames answered (`61.1%` hit), `2,637` decoded, `0` errors; controls and save/reload verified across sessions — **PASS**.
+
+---
+
+## 5. Stage 3 — Clean-Room Shader Extraction & Switch `deko3d` DKSH Pipeline
+
+### 5.1 Clean-Room Shader Container Extractor (`tools/majin_shader_files.py`)
+* **Archive format (`.knl` `\x00lnk` / `.pak` `\x00kap`):** Big-endian `0x80`-byte header, followed at `0x80` by `u32 tbl_sz (= count * 0x120)` and `u32 count`, then `count` TOC entries of `0x120` bytes (`+0x110`: `comp_sz, uncomp_sz, is_comp, reserved`), followed at `0x88 + tbl_sz` by packed entries. Compressed entries begin with `u32 nblocks` (`0` = uncompressed framed payload `u32 payload_len` + data; `>0` = `nblocks` records of `u32 blk_sz, u32 z_sz, zlib_data` advancing by `4 + blk_sz`).
+* **Full-disc verification (`--scan-all`):** Walked all **`732`** `.knl`/`.pak` archives under `finalizedXBox360/` (`9,345/9,345` compressed entries decompressed with exact byte-length match) plus `out/renut_image.bin` and runtime `D3DXCompileShader` captures (`app/out/pc/shader_capture`):
+  * `out/renut_image.bin` (`default.xex`): **`68`** containers
+  * `KB/package/eff.pak`: **`151`** containers (`+151` unique)
+  * `KB/package/start.pak`: **`4`** containers (`+4` unique)
+  * `KB/package/static.pak`: **`449`** containers (`+448` unique)
+  * `system/HexaEngineXbox.knl`: **`41`** containers (`+40` unique)
+  * **Total static containers across entire disc:** **`711`** (`0` additional shader containers in any of the other `728` `.knl`/`.pak` files).
+  * **Runtime-compiled shaders (`D3DXCompileShader` from embedded HLSL strings in `default.xex`):** **`25`** (`22` Scaleform GFx UI shaders + `3` WMV/XMV & solid-color shaders).
+  * **Grand total in `out/renut_shader_dump`:** **`736` shaders (`282` VS, `454` PS)**.
+* **Gameplay coverage check (`app/out/pc/pipeline_list.bin`, RNPL v9):** `8,032` recorded pipelines (`82` unique VS, `126` unique PS), **`0` missing VS**, **`0` missing PS**, **`0` `renut_fetch_spec_hi_fallback`** events in `gameplay2.log`.
+
+### 5.2 Switch `deko3d` Translation & Release Packaging
+* **`tools/switch_shaders.ps1`:** Updated Python 3.14 auto-detection (checks `$env:LOCALAPPDATA\Programs\Python\Python314\python.exe`, `C:\Python314\python.exe`, and `PATH`) and ran end-to-end across all `736` shaders:
+  * `XenosRecomp` (early-alpha pass + `renut_early_alpha.py` + `deko3d` SPIR-V pass): `2,521` branchless predicated blocks (`0` memory fetches in them), `378` bool specialization constants in `52` shaders, `0` failed `BANJO_HLSL_OVERRIDE` shaders, `67` pixel shaders with `kill`, `2` depth writers, `0` indexed literal arrays.
+  * `tools/deko3d_shaders.py` (`spirv-cross` + `deko3d_glsl.py` + `uam`): **`736/736` compiled, `0` failed** (`vs`: `282` DKSH, median `7,424` B, max `272,384` B; `ps`: `454` DKSH, median `9,216` B, max `39,680` B).
+  * `tools/deko3d_glsl_opt.py`: all `736` shaders optimized across all `62` `uam` GLSL passes into `out/deko3d_shaders/glsl_opt`.
+  * `tools/deko3d_shader_package.py`: `736` shaders (`30 MB` GLSL) packed to **`2,649 KB`** (`128 KB` zstd dictionary) at `app/out/renut_switch/deko3d_glsl.bin`.
+  * `tools/renut_switch_shader_cache.py`: generated `app/out/renut_switch/shader_cache_switch.cpp` (`228 KB` source + `1,985 KB` SPIR-V), verified `736/736` exact hash match against `shader_cache_deko3d.cpp`.
+* **`tools/renut_release_shaders.py`:** Succeeded with **`0` errors**, generating SPIR-V-stripped `app/out/renut_switch_release/shader_cache_switch.cpp` and external `app/out/renut_switch_release/sd/deko3d_glsl.bin` (`2,649 KB`, `736` shaders).
+
+### 5.3 Precompiled DKSH Variant Cache (`tools/deko3d_variant_cache.py`)
+* Built from `app/out/pc/pipeline_list.bin` (RNPL v9, includes `fetch_types_hi` for >4 vertex fetches) + `--generic` (every shader's generic fallback variant so no draw stalls on first compile, especially the `272 KB` vertex ubershader):
+  * `11,698` expanded pipelines (`+528` generic variants not in the list) -> **`1,338` unique stage variants** (`0` stages without GLSL).
+  * **`1,338/1,338` variants compiled (`0` failed)** -> **`14,496 KB`** (`out/deko3d_shaders/deko3d_shaders.bin`).
+  * Exported and key-verified `out/deko3d_shaders/deko3d_variants_prepare.txt` (`1,338` variants) for optional `s4ep2_prepare_shaders_list` preloading on Switch.
