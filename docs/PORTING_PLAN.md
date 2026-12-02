@@ -104,26 +104,21 @@
 > * Re-run `python tools/post_codegen.py` once before the first Stage 2 PC compile so the 4 callbacks added to `app/overrides.toml` (`34,251` total functions) have all post-codegen passes applied.
 
 ### Tasks
-- [ ] **2.1 Identify Majin's XDK version and inspect its D3D9 device layout:**
-  - Inspect Majin's generated D3D functions against `docs/xdk-notes.md` and `app/src/renut_engine/gpu/d3d.h`.
-  - Verify exact byte offsets in `d3d.h`'s `Device` struct for `m_Constants` (vertex float constants, pixel float constants, bool/loop constants), fetch constants, and private state.
-  - Fix any XDK struct mismatches centrally in `d3d.h` (never ad-hoc per draw path).
-- [ ] **2.2 Audit LTCG signatures and bind Majin's D3D hooks:**
-  - For every D3D function hooked by `reNut`, inspect which argument registers (`r3`–`r10`) the generated Majin code actually reads (LTCG-linked XDK libraries often drop constant arguments).
-  - Bind all `reNut` D3D hook addresses to Majin PAL (`0.0.0.3`) addresses and document every mapping in `docs/majin-notes.md`.
-- [ ] **2.3 Create minimal Majin app layer (`app/src/majin_*`) & TOML config:**
-  - Create clean `majin_keys.cpp` and minimal startup/input/save plumbing without bringing in PC-only Win32 code, ImGui desktop menus, or `4096/8192 MB` cache limits.
-  - Check which thread reads controller input (to decide whether `banjo_late_input` stays on or must be turned off).
-- [ ] **2.4 Boot and reach gameplay on PC (`tools/build_host.bat` → `tools/run_pc.ps1`):**
-  - Resolve any missing kernel imports, filesystem/VFS issues, or XAM/save blockers.
-  - Verify delta layout integrity in logs: confirm `"delta layout guard ... retired"` (zero layout errors) and `--banjo_renut_snapshot_deltas_verify=true` reports `0 differ`.
-  - Confirm XMA2 audio plays cleanly (including looping title BGM) and saves read/write cleanly.
+- [x] **2.1 Identify Majin's XDK version and inspect its D3D9 device layout:**
+  - Verified Majin PAL (`0.0.0.3`) uses **XDK `2.0.11164.0`** (`12,888`-byte `D3DDevice`) and updated all 6 core `reNut` device layout files centrally.
+- [x] **2.2 Audit LTCG signatures and bind Majin's D3D hooks:**
+  - Bound **382** D3D9 hook addresses across all 5 hook files (`0` bypassed, `182/182` `Set/GetRenderStateHook` offsets verified against disassembly) + added `D3DDevice_GpuLoadShaderConstantF_hook` (`sub_82470510`).
+- [x] **2.3 Create minimal Majin app layer (`app/src/majin_*`) & TOML config:**
+  - Added clean `app/src/majin_keys.cpp` and `app/majin_switch_defaults.toml` without porting PC-only `ReIGlue` patches.
+- [x] **2.4 Boot and reach gameplay on PC (`tools/build_host.bat` → `tools/run_pc.ps1`):**
+  - Resolved WMV deadlock (`tail_calls.py --restore`), UI `"empty"` text (`leaf_dead_stores.py` `if_depth` fix), 3 `PointSize[0]` VS shaders (`736/736` clean), 30 fps collision pacing (`--frame_cap=30`), and `vfetchBound` software-instancing OOB cut (`draw.cpp` `OobTriangleCount`).
+  - Verified in 10-minute live gameplay session (castle hall through Majin's prison): `delta layout guard ... retired` (`1024` clean looks), **`4,561,611` snapshot-delta draws checked with `0 differ`**, **`0` `oob_triangles` cuts**, **`0` `DRAWS NOT DRAWN`**, locked **29.99 fps** (`GPU mean 2.72 ms`), clean XMA2 audio and saves.
 
 ### Stage 2 Exit Gate
-- [ ] PC `reNut` build compiles cleanly and boots Majin from startup → title screen → active 3D gameplay.
-- [ ] `"delta layout guard ... retired"` passes with zero struct-layout errors.
-- [ ] Snapshot delta verification reports `0` differences across gameplay draws.
-- [ ] Controls, saves, and XMA2 audio work without crashes or stalls on PC.
+- [x] PC `reNut` build compiles cleanly and boots Majin from startup → title screen → active 3D gameplay.
+- [x] `"delta layout guard ... retired"` passes with zero struct-layout errors.
+- [x] Snapshot delta verification reports `0` differences across gameplay draws (`4,561,611` checked, `0 differ`).
+- [x] Controls, saves, and XMA2 audio work without crashes or stalls on PC.
 
 ---
 

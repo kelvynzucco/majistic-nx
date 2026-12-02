@@ -48,16 +48,20 @@ REXCVAR_DEFINE_BOOL(renut_declaration_guest_fields, true, "Renut",
                     "table from Renut's host fields). false: those words stay 0")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
-REXCVAR_DEFINE_BOOL(banjo_renut_shader_get_function, false, "Banjo/Enhancements",
+REXCVAR_DEFINE_BOOL(banjo_renut_shader_get_function, true, "Banjo/Enhancements",
                     "Keep each shader's container (its virtual and physical parts) when it is made, for "
-                    "D3D{Vertex,Pixel}Shader_GetFunction_hook (a game that reads its shaders' microcode back, as "
-                    "TFU-nx's does). On only in a port that binds those hooks; off, nothing is kept");
+                    "D3D{Vertex,Pixel}Shader_GetFunction_hook (majistic-nx calls both). On only in a port that binds "
+                    "those hooks; off, nothing is kept");
 #include "renut_engine/gpu/lean_mutex.h"  // blur-nx (2026-11-17, audit #8)
 #include "renut_engine/gpu/render/pipeline.h"
 #include "renut_engine/gpu/render/shader_library.h"
 #include "renut_engine/gpu/backend/video.h"
 
 using namespace renut::gpu;
+
+// majistic-nx: fallback to the guest's own GetFunction for in-place shaders registered via XGRegister*Shader.
+REX_IMPORT(__imp__sub_82462F48, GuestVertexShaderGetFunction, void(u32, u32, u32));
+REX_IMPORT(__imp__sub_82462EF0, GuestPixelShaderGetFunction, void(u32, u32, u32));
 
 REXCVAR_DEFINE_INT32(banjo_renut_shader_reuse, 128, "Banjo/Enhancements",
                      "Renut's renderer (2026-10-23, batch 6): the host shaders of this many shader objects the game "
@@ -1077,10 +1081,12 @@ void D3DVertexShader_Bind_hook(u32 shader_va, u32 declaration_va, mapped_u32 str
   return true;
 }
 [[maybe_unused]] void D3DVertexShader_GetFunction_hook(u32 shader, u32 data, u32 size_out) {
-  RenutShaderGetFunction(shader, data, size_out, false);
+  if (!RenutShaderGetFunction(shader, data, size_out, false))
+    GuestVertexShaderGetFunction(shader, data, size_out);
 }
 [[maybe_unused]] void D3DPixelShader_GetFunction_hook(u32 shader, u32 data, u32 size_out) {
-  RenutShaderGetFunction(shader, data, size_out, true);
+  if (!RenutShaderGetFunction(shader, data, size_out, true))
+    GuestPixelShaderGetFunction(shader, data, size_out);
 }
 
 // Port 173 (from rehatched-nx, its commit 4b3295a9: Angry Birds' crash at the end of level 1): void
@@ -1117,9 +1123,11 @@ void D3DVertexShader_Bind_hook(u32 shader_va, u32 declaration_va, mapped_u32 str
 
 } // namespace
 
-BANJO_RENUT_HOOK(sub_824D6120, D3DDevice_CreateVertexShader_hook);  // D3DDevice_CreateVertexShader  // katamari-nx: N&B sub_826377C0, signature 0.85 (next 0.55)
-BANJO_RENUT_HOOK(sub_824D6010, D3DDevice_CreatePixelShader_hook);  // D3DDevice_CreatePixelShader  // katamari-nx: N&B sub_826375D8, D3DDevice_CreatePixelShader: CreateVertexShader takes sub_824D6120 (0.85); this one's next best, 0.66
-BANJO_RENUT_HOOK(sub_824D4C50, D3DDevice_CreateVertexDeclaration_hook);  // D3DDevice_CreateVertexDeclaration  // katamari-nx: N&B sub_826379A0, signature 0.77 (next 0.47)
-BANJO_RENUT_UNHOOKED_HOOK(sub_8263FBD0, D3DVertexShader_Bind_hook);  // D3DVertexShader_Bind  // katamari-nx: not hooked (D3DVertexShader_Bind: no clear counterpart (sig 0.35/0.28))
-BANJO_RENUT_HOOK(sub_824D4838, XGRegisterVertexShader_hook);  // XGRegisterVertexShader  // katamari-nx: N&B sub_826376C8, signature 0.91 (next 0.32)
-BANJO_RENUT_UNHOOKED_HOOK(sub_826375A0, XGRegisterPixelShader_hook);  // XGRegisterPixelShader  // katamari-nx: not hooked (XGRegisterPixelShader: no counterpart (sig 0.26))
+BANJO_RENUT_HOOK(sub_82463188, D3DDevice_CreateVertexShader_hook);  // D3DDevice_CreateVertexShader  // majistic-nx (XDK 2.0.11164)
+BANJO_RENUT_HOOK(sub_82462FA0, D3DDevice_CreatePixelShader_hook);  // D3DDevice_CreatePixelShader
+BANJO_RENUT_HOOK(sub_824619D8, D3DDevice_CreateVertexDeclaration_hook);  // D3DDevice_CreateVertexDeclaration
+BANJO_RENUT_UNHOOKED_HOOK(sub_8263FBD0, D3DVertexShader_Bind_hook);  // D3DVertexShader_Bind (not linked)
+BANJO_RENUT_HOOK(sub_82463090, XGRegisterVertexShader_hook);  // XGRegisterVertexShader
+BANJO_RENUT_HOOK(sub_82461508, XGRegisterPixelShader_hook);  // XGRegisterPixelShader
+BANJO_RENUT_HOOK(sub_82462F48, D3DVertexShader_GetFunction_hook);  // D3DVertexShader_GetFunction (called at 0x824f0b20)
+BANJO_RENUT_HOOK(sub_82462EF0, D3DPixelShader_GetFunction_hook);  // D3DPixelShader_GetFunction (called at 0x824f0c68)

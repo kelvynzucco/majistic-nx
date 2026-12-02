@@ -11577,7 +11577,7 @@ VertexDeclarationRecord &NoDeclaration() {
 // Its D3DVERTEXELEMENT9s (12 bytes each, ended by D3DDECL_END) are at +52 of the declaration, inside the device
 // snapshot, so a draw reads them from its own snapshot; at most 15 before the device's next field (+0x3088). One record
 // per distinct element list; each new list is logged once with its elements, to check the layout.
-constexpr u32 kDeviceDeclarationOffset = 0x2F98;
+constexpr u32 kDeviceDeclarationOffset = 0x3050;  // majistic-nx: XDK 2.0.11164.0 (+12368)
 constexpr u32 kDeclarationElementsOffset = 52;
 constexpr u32 kDeviceDeclarationMaxElements = 15;
 // culdcept-nx (2026-11-19): draw.h's field map counts these bytes as the declaration (FieldOfOffset).
@@ -12508,7 +12508,7 @@ std::unordered_map<const void *, std::unordered_map<uint64_t, u32>> g_census_lef
 constexpr u32 kCensusFetchBegin = u32(offsetof(d3d::Device, m_Constants));
 constexpr u32 kCensusFloatBegin = kCensusFetchBegin + u32(offsetof(d3d::Constants, VertexShaderF));
 constexpr u32 kCensusTailBegin = kCensusFetchBegin + u32(offsetof(d3d::Constants, VertexShaderB));
-static_assert(kCensusTailBegin < 10880 && 11776 < d3d::kDeviceSnapshotSize);  // katamari-nx: a chunk boundary (backend/queued.cpp)
+static_assert(kCensusTailBegin < 10880 && 11904 < d3d::kDeviceSnapshotSize);  // majistic-nx: chunk boundary (backend/queued.cpp)
 
 bool CensusCompared(u32 k) {  // g_census[k + 1] is frame N-(k+1)
   return g_census[0].frame != UINT64_MAX && g_census[k + 1].frame != UINT64_MAX &&
@@ -12563,7 +12563,7 @@ void CensusDraw(const u8 *device_state, const DrawCall &call, const Targets &tar
   // The state key.
   uint64_t state = XXH3_64bits(device_state + kCensusFetchBegin, kCensusFloatBegin - kCensusFetchBegin);
   state = XXH3_64bits_withSeed(device_state + kCensusTailBegin, 10880 - kCensusTailBegin, state);
-  state = XXH3_64bits_withSeed(device_state + 11776, d3d::kDeviceSnapshotSize - 11776, state);  // katamari-nx: a chunk boundary (backend/queued.cpp)
+  state = XXH3_64bits_withSeed(device_state + 11904, d3d::kDeviceSnapshotSize - 11904, state);  // majistic-nx: chunk boundary (backend/queued.cpp)
   const u32 call_words[6] = {call.primitive, call.start_index, call.start_vertex, call.count, u32(call.base_vertex),
                              u32(call.indexed) | u32(call.tessellation) << 1 | u32(call.up_vertices != nullptr) << 2 |
                                  u32(call.up_indices != nullptr) << 3};
@@ -17037,7 +17037,15 @@ u32 OobTriangleCount(const u8 *device_state, const DrawCall &call) {
     }
     return false;
   };
-  if (memo_on && last_past()) {
+  if (!last_past())
+    return call.count;
+  // majistic-nx: shaders with bound or direct memory vertex fetches (vfetchBound / vfetch) compute their own
+  // fetch index from SV_VertexID (e.g. Xbox 360 software instancing: local_vertex = index % verts_per_instance).
+  // Indices >= stream 0's vertex count are intentional instance indices, not zero-fetch OOB triangles.
+  if (const auto *vs = FindShaderLocked(device.U32(d3d::kDeviceOffsetVertexShader), RecordKind::VertexShader);
+      vs && (DrawSummaryOf(*vs).bound_fetches || (vs->entry && vs->entry->vertexFetchMemoryMask)))
+    return call.count;
+  if (memo_on) {
     for (const OobMemo &m : memo) {
       if (m.src == src && m.count == call.count && m.base == base && m.limit == limit && m.is32 == is32 &&
           m.proven != UINT64_MAX && PagesClean(src, list_bytes, m.proven)) {

@@ -60,7 +60,8 @@
     X(Position,  6, 30) \
     X(Position,  7, 31)
 #else
-#define RENUT_VERTEX_INPUTS_29_31(X)
+#define RENUT_VERTEX_INPUTS_29_31(X) \
+    X(PointSize, 0, 29)  /* majin-nx: VS inputs with PSIZE0 (3 shaders) */
 #endif
 
 // SPIR-V vertex input locations for reNut, shared with its host input-layout

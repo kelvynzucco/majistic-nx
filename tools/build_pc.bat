@@ -8,7 +8,7 @@ call "%~dp0pc_env.bat" || exit /b 1
 set "ROOT=%~dp0.."
 if "%BUILD_DIR%"=="" set "BUILD_DIR=%ROOT%\app\out\pc"
 if "%REXSDK_DIR%"=="" set "REXSDK_DIR=%ROOT%\sdk"
-if "%RENUT%"=="" set "RENUT=OFF"
+if "%RENUT%"=="" set "RENUT=ON"
 rem renut-ultimate (2026-11-20, port 197): a fresh clone has no app\generated: its rexglue.cmake, which the app's
 rem configure includes, is written by code generation (app/.gitignore keeps the folder out of the repository), so the
 rem configure stopped at its include. The generated tree is made first, as docs/building.md section 2 says: the code

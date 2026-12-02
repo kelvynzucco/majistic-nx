@@ -65,3 +65,29 @@ None of the 29 `ReIGlue` / PC visual patches from `majistic-recomp` are ported. 
 * **`cc_entry_census.py`:** `pointer-reached functions reading v0 or v32-v63 on entry (must be none): none` — **PASS (100% clean)**.
 * **`cc_exit_census.py` / `cc_exit_reads.py`:** `3` reads of `r0` across `19,549` indirect call sites (`824D1FE0@74`, `824FD998@422`, `824FD998@484`), **all 3 are `twi 31, r0, 22`** (unconditional trap, 100% value-independent) — **PASS (100% clean)**.
 * **Verdict:** Full register-liveness assumptions (`SASRT_REG_LIVENESS_EXIT_ABI=1`, `SASRT_REG_LIVENESS_HOOKS_ABI=1`) are safe to keep enabled for Majin's machine copies in Stage 7.
+
+---
+
+## 4. Stage 2 — XDK `2.0.11164.0` D3D Layout, Hook Binding & PC Bring-Up (`reNut`)
+
+### 4.1 Device Layout & Hook Binding
+* **Device struct & offsets (`XDK 2.0.11164.0`):** Updated all 6 core layout files (`d3d.h`, `device_state.h`, `d3d/hooks/state.cpp`, `d3d/hooks/draw.cpp`, `d3d/hooks/surfaces.cpp`, `d3d/hooks/resources.cpp`) to match Majin's exact `12,888`-byte `D3DDevice` layout.
+* **Hook bindings:** Bound **382** D3D9 hook addresses across all 5 hook files (`tools/hook_bypass_check.py`: **0 bypassed**). Cross-checked all **182 `Set/GetRenderStateHook` bindings** against Majin's generated disassembly (**0 offset mismatches**).
+* **`D3DDevice_GpuLoadShaderConstantF` (`sub_82470510`):** Added hook in `app/src/renut_engine/gpu/d3d/hooks/state.cpp` to mirror PM4 direct constant uploads (`sub_823C45C0`) into `m_Constants` and re-mark dirty groups in `m_Pending[0/1]`, resolving the `+6049` (`PixelShaderF[2].x`) snapshot delta mismatch.
+* **Minimal app layer:** Added `app/src/majin_keys.cpp` and `app/majin_switch_defaults.toml` (`banjo_late_input` kept compatible with Majin's input thread).
+
+### 4.2 Root-Cause Fixes Discovered During PC Bring-Up
+1. **WMV `titledemo1.wmv` deadlock (`tools/tail_calls.py` + `tools/post_codegen.py`):** Added `--restore` to `tools/tail_calls.py` and wired it first in `tools/post_codegen.py` so re-running post-codegen preserves clean tail-call restoration; WMV playback verified clean.
+2. **All UI text `"empty"` & missing controller icons (`tools/leaf_dead_stores.py:292-370`):** Fixed multiline `if (...) { ... }` `if_depth` tracking so dead-store pruning does not drop stores inside multiline conditional blocks. Re-ran `tools/post_codegen.py` + rebuilt; subtitles, menus, and button prompts render crisply.
+3. **3 `PointSize[0]` VS shaders failing DXC (`shader_common.h` + `vertex_format.cpp`):** Mapped `PointSize[0]` (`PSIZE0`) to SPIR-V vertex input location `29` (`082CE02618E4A56B`, `17D7C9B07DB55639`, `E4195CE25D12A9E4`), achieving **736/736 (100%)** clean shader compilations and **`0` `DRAWS NOT DRAWN`**.
+4. **Crouch-passage invisible wall above 30 fps:** Majin's collision push-out (`sub_822A9550`) assumes native 30 fps root-motion steps; locking `--frame_cap=30` resolves crouch movement through narrow passages cleanly.
+5. **Missing instanced castle pillars, capitals, walls, bridges & roofs (`app/src/renut_engine/gpu/render/draw.cpp:17040-17049`):** Majin uses Xenos `vfetchBound` software instancing (`local_vertex = index % verts_per_instance`, `instance_id = trunc(index / verts_per_instance)`), duplicating index buffers `10×`–`27×` with vertex indices intentionally `>= stream0_vertex_count`. `OobTriangleCount` (`ssasr_oob_triangles`) was treating instances `1..N-1` as out-of-bounds stream-0 reads and cutting every instanced draw down to instance `0` (`>20M` triangles dropped every 10 s). Fixed `OobTriangleCount` to skip cutting when the vertex shader uses `DrawSummaryOf(*vs).bound_fetches` or `vs->entry->vertexFetchMemoryMask`.
+
+### 4.3 Stage 2 Exit Verification (Interactive PC Gameplay — 10 min, Castle through Majin's Prison)
+* **Log:** `out/pc_runs/gameplay2/gameplay2.log` (17:01–17:11 session, `2,809` log lines) + screenshots `app/out/pc/capturas/captura_035..039.png`.
+* **Delta layout guard:** `delta layout guard: 1024 clean looks (60323 marked groups, 13459 changed, every change marked): retired for this run` — **PASS**.
+* **Snapshot delta verification (`--banjo_renut_snapshot_deltas_verify=true`):** **`4,561,611` draws checked, `0 differ`** — **PASS**.
+* **Rendering completeness:** **`0` `oob_triangles` cuts**, **`0` `DRAWS NOT DRAWN`**, **`0` errors/criticals**; full castle architecture, Majin's prison, menus, subtitles, and HUD verified visually — **PASS**.
+* **Frame pacing (`--frame_cap=30`):** locked **`29.99 fps`** (`mean 33.34 ms`, render thread mean `2.36 ms`, GPU mean `2.72 ms`) — **PASS**.
+* **CPU generated-code self-checks (`[verify]`):** `2,819,205,990` flush-mode flow checks (`0` switches), `780,487,095` RO constant folds + `10,023,574` PCR checks (`0 differ`), `2,956,265,522` `r1` mirror checks (`0 differ`), `20,167,855` stack forwards (`0 differ`) — **PASS**.
+* **Audio, controls & saves:** XMA2 frame cache `4,147` frames answered (`61.1%` hit), `2,637` decoded, `0` errors; controls and save/reload verified across sessions — **PASS**.

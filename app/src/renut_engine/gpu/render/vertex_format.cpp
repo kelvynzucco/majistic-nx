@@ -28,6 +28,7 @@ enum DeclUsage : u8 {
   BlendIndices = 2,
   Normal = 3,
   PSize = 4,
+  PointSize = 4,
   TexCoord = 5,
   Tangent = 6,
   Binormal = 7,

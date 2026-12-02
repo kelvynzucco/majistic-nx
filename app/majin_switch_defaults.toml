@@ -2,6 +2,7 @@
 # Stage 0 baseline stub — refined during Stages 4-7 from real Switch hardware profiling.
 
 banjo_renderer = "renut"
+banjo_renut_shader_get_function = true
 masseffect_renderer_native = false
 switch_guest_stack_mb = 8
 switch_perf_count_calls = false

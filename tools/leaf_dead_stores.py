@@ -291,9 +291,15 @@ def parse_function(lines):
             falls = False
         else:
             skip_to = 0
+            if_depth = 0
             for k, line in enumerate(chunk):
                 if k < skip_to:
                     continue
+                if line == '}':
+                    if if_depth > 0:
+                        if_depth -= 1
+                    continue
+                is_cond = line.startswith('if') or line.startswith('--') or if_depth > 0
                 # fable2-nx (2026-11-13): the generator's setjmp / longjmp (ppc_setjmp / ppc_longjmp, keyed by the guest
                 # jmp_buf address in r3) read the registers but have no "(ctx, base)": the r3 write before a longjmp was
                 # left out as dead (Fable 2's Lua error throw, ProcessAndProcessAndProcess158_82BCCB88: abort() in
@@ -301,8 +307,10 @@ def parse_function(lines):
                 if 'ppc_longjmp(' in line:
                     node.use = ALL
                     node.exit = True
-                    falls = False
-                    break
+                    if not is_cond:
+                        falls = False
+                        break
+                    continue
                 if 'ppc_setjmp(' in line:
                     node.use = ALL
                 h = HOOK_CALL.match(line)
@@ -325,10 +333,10 @@ def parse_function(lines):
                 if c:
                     node.call = (int(c.group(2), 16), bool(c.group(1)))
                     rest = line[c.end():].lstrip(';') + ' ' + ' '.join(chunk[k + 1:k + 2])
-                    if re.match(r'^\s*return;', rest) or (line.startswith('if') and 'return;' in line):
+                    if re.match(r'^\s*return;', rest) or (is_cond and 'return;' in line):
                         node.tail = True
                         node.exit = True
-                        if not line.startswith('if'):
+                        if not is_cond:
                             falls = False
                             break
                     continue
@@ -338,15 +346,23 @@ def parse_function(lines):
                         targets.append(g.group(1))
                     elif 'return;' in line:
                         node.exit = True
+                    if '{' in line and '}' not in line:
+                        if_depth += 1
                     continue
                 if g:
                     targets.append(g.group(1))
-                    falls = False
-                    break
+                    if not is_cond:
+                        falls = False
+                        break
+                    continue
                 if re.match(r'^(\{.*)?return;( \})?$', line):
                     node.exit = True
-                    falls = False
-                    break
+                    if not is_cond:
+                        falls = False
+                        break
+                    continue
+                if if_depth > 0:
+                    if_depth = max(0, if_depth + line.count('{') - line.count('}'))
         raw = [labels.get(t, end) for t in targets] + ([i + 1] if falls else [])
         node.succ = sorted(set(s for s in raw if s < end))
         if any(s >= end for s in raw):
