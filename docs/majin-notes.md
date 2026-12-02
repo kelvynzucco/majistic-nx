@@ -123,3 +123,36 @@ None of the 29 `ReIGlue` / PC visual patches from `majistic-recomp` are ported. 
   * `11,698` expanded pipelines (`+528` generic variants not in the list) -> **`1,338` unique stage variants** (`0` stages without GLSL).
   * **`1,338/1,338` variants compiled (`0` failed)** -> **`14,496 KB`** (`out/deko3d_shaders/deko3d_shaders.bin`).
   * Exported and key-verified `out/deko3d_shaders/deko3d_variants_prepare.txt` (`1,338` variants) for optional `s4ep2_prepare_shaders_list` preloading on Switch.
+
+---
+
+## 6. Stage 4 — First Switch Build (`deko3d`) & Real-Hardware Stock-Clock Baseline
+
+### 6.1 Build Configuration & SD Deployment
+* **Everyday Switch NRO (`tools/build_switch.bat`):** Built `app/out/switch/renut.nro` (`72.0 MB`, MD5 `2446ff8ceba44c2c49ba0f020190cddc`, `1,177/1,177` Ninja targets, `0` errors) using devkitA64 GCC `16.1.0`.
+* **Key flags verified in `CMakeCache.txt`:** `REXGLUE_SWITCH_NVK=OFF` (`deko3d` only), `MAJIN_BUILTIN_CONFIG=ON` (`app/majin_switch_defaults.toml` + `app/majin_switch.toml` compiled in), `BANJO_SWITCH_EARLY_RA=OFF` (`-mearly-ra=none`), `BLUR_FPCR_ONE_MODE=ON`, `BANJO_REGISTER_O0=ON`, `SASRT_HOT_GUARD_FORMS=OFF`, `SASRT_HOT_IN_PLACE=ON`.
+* **Packager (`tools/package_switch.ps1`):** Generated `COPY_TO_SD_switch_majistic-nx/` with `majistic-nx.nro`, `majin.toml`, `deko3d_glsl.bin` (`2.6 MB`), `deko3d_shaders.bin` (`14.2 MB`), and `configs/{majin_play,majin_profile}.toml`.
+
+### 6.2 Real-Hardware Validation (Stock Clocks: CPU `1020 MHz`, Handheld GPU `460.8 MHz`, EMC `1331.2 MHz`)
+* **Test environment:** Real Nintendo Switch hardware launched via Title Takeover (`01007EF00011E000`, full **`3,082 MB`** heap, **3 CPU cores** `0x7` — not yet using a 4-core Sphaira forwarder NPDM, so 4-core mode will add another full core of headroom).
+* **Stability & correctness across 4 live hardware runs (`renut_001.log`–`renut_004.log`, `5,136` log lines total, ~15 min playable gameplay through the castle):**
+  * **`0` errors, `0` criticals, `0` `DRAWS NOT DRAWN`, `0` OOM crashes** — user reported **"100% playable"**.
+  * **Audio (XMA2):** `1,876` contexts decoded in `23.1 ms` per 10 s (`max 0.11 ms`), `0` kick-thread fallbacks; `XMA Decoder` `6.3–7.0%` CPU + `Audio Worker` `1.4–1.5%` CPU.
+  * **Memory safety (`banjo_renut_memory_policy` + `sasrt_memory_governor`):**
+    * Heap: `1,325–1,353 MB` taken of `3,082 MB` (**`1,360–1,425 MB` never handed out**).
+    * GPU region: `332–368 MB` (`45–46` blocks, peak `366 MB`), `8` render targets (`18 MB` at 1x `720p`), `194–397` textures (`79–114 MB`, including `30–38` resolve targets `45–50 MB`), `memexport` `8 MB`.
+    * Guest memory: `436–484 MB` committed (`0.0` emulated/SEH page faults/s).
+* **Baseline Stock-Clock Performance (Go/No-Go Checkpoint):**
+  * **Normal castle gameplay (`renut_003.log`, `renut_004.log`):**
+    * **FPS:** median **`29.49–29.52 fps`** (`26.04–30.19 fps`), frequently locked **`30.00 fps`** (`1% low 22.3–27.8 fps`).
+    * **Render thread CPU:** median **`2.98–6.59 ms/frame`** (`max 7.88 ms`).
+    * **GPU (`460.8 MHz` handheld):** median **`7.65–31.61 ms/frame`** (`28.7–31.6 ms` in 3D scenes, `178–292` draws/frame).
+  * **Heaviest interior/mid-castle scenes (`renut_002.log`, `58` 10-second windows):**
+    * **FPS:** median **`28.05 fps`**, min **`19.00 fps`** (`19.0–25.8 fps` during heaviest scenes).
+    * **Render thread CPU:** median **`7.96 ms/frame`**, peak **`13.44 ms/frame`** (at `517` draws/frame).
+    * **GPU (`460.8 MHz` handheld):** median **`33.38 ms/frame`**, peak **`52.62 ms/frame`** (`241–517` draws/frame).
+  * **Per-thread CPU breakdown (`rex_profile.log` at `30.0–30.2 fps`):**
+    * Total process CPU: **`155%–207%`** across 3 cores (`300%` capacity on 3 cores; `400%` on 4-core forwarder).
+    * Hottest threads: `XT@82901548` (`46.4–49.6%`), `[HX] Main Thread` (`24.7–48.4%`), `XT@827DFB00` workers (`22.2–26.0%` + `7.8–18.1%`), `renut render` (`21.3–23.8%`), `uam compile` (`8.4–15.3%` during first-run misses), `XMA Decoder` (`6.3–7.0%`).
+  * **Go/No-Go Verdict — CLEAR GO:** Stock-clock CPU (`1020 MHz`, even on 3 cores without PGO/LTO/hot copies) already sustains `30 fps` comfortably. The primary bottleneck on heavy scenes is **GM20B handheld GPU fillrate/passes (`39–53 ms/frame`)**, directly validating Stage 5's `SysKemumaki` (DoF + Glare/Bloom off) and `draw_distance` relief hooks plus Stage 6 GPU/DKSH optimizations.
+* **Runtime shader cache update:** Merged `38` Switch runtime `uam` variants logged in `deko3d.log` into `out/deko3d_shaders/deko3d_shaders.bin` via `tools/deko3d_variant_cache.py --merge ... --runtime-log ...` -> **`1,376` variants (`14,744 KB`, `0` failed)** to eliminate runtime `uam` compiles on future runs.

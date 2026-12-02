@@ -1,0 +1,11 @@
+# Majistic NX — Clean gameplay profile (copy over majin.toml to hide FPS overlay and reduce logging).
+
+frame_cap = "30"
+four_core_mode = true
+msaa_level = 1
+banjo_renut_smaa = false
+banjo_late_input = true
+banjo_show_fps = false
+input_xbox_layout = false
+input_menu_combo = "L+R+MINUS"
+log_level = "warn"

@@ -1,10 +1,46 @@
 # majistic-nx: fixed Nintendo Switch defaults compiled into the NRO (applied before majin.toml).
-# Stage 0 baseline stub — refined during Stages 4-7 from real Switch hardware profiling.
+# Stage 4 baseline configuration: deko3d only, locked 30 FPS, safe Switch memory budgets.
 
 banjo_renderer = "renut"
 banjo_renut_shader_get_function = true
 masseffect_renderer_native = false
+
+# Threading & stacks: 8 MB pooled guest stacks, 4th core enabled when granted by 39-bit forwarder.
 switch_guest_stack_mb = 8
 switch_perf_count_calls = false
+banjo_system_core = 1
+log_file_writer = true
+
+# Display & rendering baseline: native 720p, display-paced 30 FPS (swap interval 2 at 60 Hz), MSAA/SMAA off.
+renut_resolution = "720p"
+banjo_deko3d_swap_interval = 2
+banjo_renut_dynamic_resolution = false
+banjo_renut_dynamic_resolution_handheld = false
+banjo_renut_dynamic_resolution_docked = false
 msaa_level = 1
 banjo_renut_smaa = false
+banjo_renut_smaa_after_ps = ""
+
+# Switch memory governor & GPU/CPU caps (prevents OOM across zone transitions).
+banjo_renut_memory_policy = true
+banjo_renut_textures_reserve_mb = 256
+banjo_renut_stream_cache_mb = 128
+banjo_renut_stream_cache_pressure = true
+banjo_renut_stream_cache_idle_s = 20
+sasrt_memory_governor = true
+sasrt_memory_low_mb = 256
+sasrt_memory_critical_mb = 128
+sasrt_memory_cpu_governor = true
+sasrt_memory_cpu_low_mb = 160
+sasrt_memory_cpu_critical_mb = 96
+sasrt_region_cpu_reserve_mb = 160
+renut_record_heap_mb = 64
+renut_ring_sink_mb = 4
+renut_vertices_scratch_mb = 4
+renut_deko3d_image_pool_mb = 64
+sasrt_target_block_cache_mb = 160
+blur_xma_cache_governor = true
+
+# Everyday Switch build carries no hot-copy guard forms.
+banjo_hot_guard_calls = 0
+banjo_hot_guard_period = 0
