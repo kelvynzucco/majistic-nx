@@ -1,1 +1,5 @@
-# majistic-nx: hand-written native hot functions (populated only from Stage 7 real Switch profiles).
+# majistic-nx: hand-written native hot functions (Stage 7 real Switch 2 ms profile, 2026-12-03, Stage 6 NRO 25a5f53ebe1947a9b3dd4de6349b9283).
+# sub_827DBB90: XDK C runtime memset (40 insns, exact match for n_82C116F0; 206 samples: XT@82901548 12.95%, XT@827DFB00#AA2 1.12%).
+827DBB90 id=82C116F0
+# sub_827DBC30: XDK C runtime memcpy (290 insns, exact match for n_82C111C0; 68 samples: [HX] Main 0.95%, #AA2 1.23%, #989 2.38%, XT@82901548 0.89%).
+827DBC30 id=82C111C0 exact=r3

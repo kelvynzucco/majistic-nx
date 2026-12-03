@@ -1,5 +1,5 @@
-# Majistic NX — Stock-clock CPU & GPU profiling profile (Stage 5 / Stage 7).
-# Copy over majin.toml to record 2 ms CPU sampling stacks (logs/rex/banjo_profiler.log) + 10 s reNut stats.
+# Majistic NX — Stock-clock CPU & GPU profiling profile (Stage 7).
+# Copy over majin.toml to record 2 ms PC/stack samples (logs/rex/rex_profile.log & banjo_profiler.log).
 
 frame_cap = "30"
 four_core_mode = true
@@ -15,6 +15,8 @@ majin_draw_distance_scale = 0.7
 majin_skip_intro_logos = true
 banjo_late_input = true
 banjo_show_fps = true
+switch_profile_stacks = true
+switch_profile_stacks_ms = 2
 banjo_cpu_profiler = true
 input_xbox_layout = false
 input_menu_combo = "L+R+MINUS"

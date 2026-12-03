@@ -216,3 +216,23 @@ None of the 29 `ReIGlue` / PC visual patches from `majistic-recomp` are ported. 
 * **Real-Hardware Switch Result (`renut_013`–`014.log`, NRO `71.6 MB`, MD5 `25a5f53ebe1947a9b3dd4de6349b9283`, stock clocks):**
   * Heavy outdoor FPS floor improved from `22.60–23.05 fps` (Stage 5) to **`24.72–29.97 fps`** (`0` windows `< 24.7 fps` in 4-core mode), `GPU 18.2–25.3 ms/frame`, `0` errors, `0` runtime `uam` compiles, clean audio (`471/471` buffers).
   * Ready for **Stage 7** (`banjo_cpu_profiler = true` 2 ms sampling -> localized hot copies -> SDK+App LTO + PGO) to close the final `~15–20%` single-thread guest CPU gap in `[HX] Main Thread` (`74–79.5%`).
+
+---
+
+## 9. Stage 7 — 2 ms Hardware Profiling, CRT Hand Natives, Bulk Localized Copies & SDK+App LTO+PGO
+* **Real-hardware 2 ms CPU sampling (`rex_profile.log` `1.22 MB` + `banjo_profiler.log` `4.13 MB`, `240 s`, Stage 6 ELF `25a5f53ebe1947a9b3dd4de6349b9283`):**
+  * **`[HX] Main Thread` (`2,008` samples: `88.7%` generated PPC, `11.3%` host):** flat workload across physics/animation/AI (`sub_82974FB0` `4.18%`, `sub_82A079C8` `1.99%`, `__savefpr_14` `1.84%`, `sub_8233DE98` `1.74%`, `sub_823C2B58` `1.69%`, `sub_82966690` `1.59%`, `sub_82347B20` `1.34%`).
+  * **`XT@82901548` (XAudio2/sound thread, `1,460` samples: `95.5%` gen, `4.5%` host):** top 6 functions account for `71.7%` (`sub_828EBB20` `30.62%`, `sub_8291D918` `15.55%`, `sub_827DBB90` `12.95%`, `sub_8291F8A8` `5.41%`, `sub_828E0700` `4.45%`, `sub_828E0EE0` `3.70%`).
+  * **Busy-wait audit (`banjo_profiler.log`):** zero guest spin-waits; all wait time on `[HX] Main Thread` (`20.9%`), `XT@827DFB00` workers (`61–79%`), `XT@82901548` (`29.3%`), and `Audio Worker` (`97.3%`) is spent in genuine OS event/condvar/semaphore waits.
+* **CRT hand natives & bulk localized copies (`app/src/cpu/hot/`):**
+  * `hand.txt` + `localized.txt`: bound XDK CRT `memset` (`827DBB90 id=82C116F0`, 40 insns) and `memcpy` (`827DBC30 id=82C111C0 exact=r3`, 290 insns) to `banjo_hand_natives.h` (`n_82C116F0` / `n_82C111C0`).
+  * `localized_bulk.txt`: generated `240` bulk copies via `tools/switch_hot_bulk.py --min-samples 3` (`242` total localized functions across 12 shards, `~91%` of all sampled guest CPU time, with `THEFT4_HOT_MERGED_LOADS=ON` and `SASRT_HOT_IN_PLACE=ON`).
+  * **PC verification (`out/pc_runs/stage7_guard`, 90 s; `out/pc_runs/stage7_poison`, 45 s):** `241/242` copies reached, **`29,192,216` guard comparisons + `5,572,940` prefix-store matches, `0` differences** (`sub_827DBB90` `561,799` compared, `sub_827DBC30` `3,074,839` compared, `0` differences); `banjo_hot_poison_dead=true` passed with `0` crashes and pixel-identical 3D rendering.
+* **SDK+App LTO + PGO training & release build:**
+  * Instrumented build (`app/out/switch-pgo-gen/renut.nro`, `106.33 MB`, `BANJO_PGO=generate`, `BANJO_SWITCH_LTO=ON`, `SASRT_HOT_IN_PLACE=ON`) trained for `12.5 min` (`renut_016.log`, `75` windows, `0` errors) on real Switch hardware -> `banjo_pgo_1.stream` (`7.61 MB`) merged via `tools/pgo_merge.py` into **`582` `.gcda` files (`7.55 MB`, `sum_max = 1,907,148,875`)** in `pgo-inplace/`.
+  * Final optimized build (`app/out/switch-pgo-use/renut.nro`, **`79.63 MB`**, MD5 `261FFF6C2DC9F6436850F306FAE6559A`, `BANJO_PGO=use`, `BANJO_SWITCH_LTO=ON`, `SASRT_HOT_IN_PLACE=ON`, **`0` PGO coverage mismatches**).
+* **Final Real-Hardware Stage 7 Benchmark (`renut_017.log`, `74` 10-second windows = `12.3 min`, handheld stock clocks `1020 MHz` CPU / `460.8 MHz` GPU, 4 cores `0xF`):**
+  * **Global mean FPS:** **`29.53 fps`** (`min 25.26`, `max 30.04`).
+  * **30 FPS lock rate:** **`64/74` windows (`86.5%`) `>= 29.0 fps`**, **`68/74` (`91.9%`) `>= 28.0 fps`**, **`0/74` windows `< 25.0 fps`**.
+  * **Render thread & GPU:** `RT 4.4–10.5 ms/frame` (`100.0%` fast draws), `GPU 18.5–26.3 ms/frame` (`0.0 ms` fence waits), `0` errors, `4` initial background `uam` compiles.
+  * **Remaining combat bottleneck (`25.26–27.69 fps` in `6/74` heavy battle windows):** XMA audio kicks spike 2.2x–10x during multi-enemy combat (`49,259–54,025` kicks / 10 s vs `4.5k–22.6k` exploration), triggering `1,137–3,753` kick-thread fallbacks and `279–327 ms` lock waits alongside `700–770` draws/frame — prime target for Stage 8 audio/XMA optimization (Opus stand-ins or `system_core_duty_cap_pct` tuning) and polish.
