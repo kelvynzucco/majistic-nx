@@ -1,5 +1,6 @@
 # majistic-nx: fixed Nintendo Switch defaults compiled into the NRO (applied before majin.toml).
-# Stage 4 baseline configuration: deko3d only, locked 30 FPS, safe Switch memory budgets.
+# Stage 5 configuration: deko3d only, locked 30 FPS at stock clocks, 540p handheld / 720p docked,
+# DoF & Glare/Bloom off by default, lean draw distance scaling, safe Switch memory budgets.
 
 banjo_renderer = "renut"
 banjo_renut_shader_get_function = true
@@ -11,15 +12,35 @@ switch_perf_count_calls = false
 banjo_system_core = 1
 log_file_writer = true
 
-# Display & rendering baseline: native 720p, display-paced 30 FPS (swap interval 2 at 60 Hz), MSAA/SMAA off.
+# Display & rendering (Stage 5.3): 540p handheld / 720p docked, display-paced 30 FPS (swap interval 2), MSAA/SMAA off.
+# asura_renut_scale_without_composite_list enables internal resolution scaling without a composite PS hash list.
 renut_resolution = "720p"
+asura_renut_scale_without_composite_list = true
+banjo_renut_render_height_handheld = 540
+banjo_renut_render_height_docked = 720
+banjo_renut_display_height_docked = 720
 banjo_deko3d_swap_interval = 2
 banjo_renut_dynamic_resolution = false
 banjo_renut_dynamic_resolution_handheld = false
 banjo_renut_dynamic_resolution_docked = false
+banjo_renut_dynamic_handheld_low = 540
+banjo_renut_dynamic_handheld_high = 720
+banjo_renut_dynamic_docked_low = 540
+banjo_renut_dynamic_docked_high = 720
+banjo_renut_dynamic_gpu_ms = 29.5
 msaa_level = 1
 banjo_renut_smaa = false
 banjo_renut_smaa_after_ps = ""
+
+# Majin Stage 5.2 stock-clock GPU/CPU relief defaults (all hot-reloadable in the L+R+MINUS menu except skip/language).
+majin_dof = false
+majin_bloom = false
+majin_tyndall = true
+majin_pause_distortion = true
+majin_draw_distance_scale = 0.7
+majin_skip_intro_logos = true
+majin_text_language = "auto"
+majin_audio_language = "auto"
 
 # Switch memory governor & GPU/CPU caps (prevents OOM across zone transitions).
 banjo_renut_memory_policy = true
@@ -45,7 +66,7 @@ blur_xma_cache_governor = true
 banjo_hot_guard_calls = 0
 banjo_hot_guard_period = 0
 
-# Single-player Switch input resilience:
+# Single-player Switch input resilience (Stage 4):
 # - SharedAssignment merges all active pads into Player 1 (prevents a split Joy-Con from going to Player 2)
 # - Handheld Single activation mode keeps the opposite Joy-Con live during a one-side rail contact flicker
 # - Keep P1 connected with neutral state during transient drops to avoid Majin's ~45-frame (1.5-2.2 s) backoff

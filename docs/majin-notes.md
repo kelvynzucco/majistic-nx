@@ -172,3 +172,35 @@ None of the 29 `ReIGlue` / PC visual patches from `majistic-recomp` are ported. 
 * **Updated DKSH cache & Stage 4 NRO:**
   * Merged Switch `pipeline_list.bin` (`9,880` pipelines) + `260` runtime `uam` variant log lines from `renut_001`–`007.log` -> **`2,983` variants (`22,483 KB`, `0` failed)** in `out/deko3d_shaders/deko3d_shaders.bin`.
   * Rebuilt `app/out/switch/renut.nro` (`72.1 MB`, MD5 `863ba9311a6b3a1094b9da355d89d1a2`, `0` errors).
+
+---
+
+## 7. Stage 5 — Visual Parity, HexaEngine Relief Hooks & Switch Resolution Scaling
+
+### 7.1 Visual Parity Audit (`5.1`)
+* Confirmed all 7 game-specific visual fixes in `docs/off-by-default.md` Section 1 remain **OFF** (`0` replayed command buffers, `0` EDRAM restore candidates, `0` copy-engine fringes).
+* Ported the `TKemumakiPause` (`sub_821A5F98`) UV-shift fix (`1520(r3) = 0`) to prevent pause/map border melting when `majin_pause_distortion = true`.
+
+### 7.2 Lean Majin Relief Hooks (`5.2`, PAL `0.0.0.3` ONLY — zero 60 FPS code)
+* **Mid-asm hooks (`app/config/renut_hooks.toml` + `app/src/title_midasm_hooks.h`, 10 hooks total):**
+  * `app/src/majin/majin_draw_distance.cpp`: `majin_draw_distance_scale` (`0.5–1.5`, hot-reload, Switch default `0.7`) via 6 mid-asm hooks (`0x8233E0F8`, `0x8233E108`, `0x8233E270`, `0x8233E2B4` in `sub_8233DE98`; `0x8218B8E4`, `0x8218B924` in `sub_8218B600`) with quadratic `mapXXX_ins` instanced vegetation scaling + shadow cascade far scaling (`sub_8218DD60`). Omitted `>1.0x` open-world neighbor-zone RAM promotion to keep Switch memory strictly bounded.
+  * `app/src/majin/majin_post_effects.cpp`: `majin_dof` (default `false` on Switch), `majin_bloom` (default `false` on Switch), `majin_tyndall` (default `true`), `majin_pause_distortion` (default `true`) gating `SysKemumaki` (`sub_821A00E0`) **before** full-screen EDRAM resolves (`0x821A0578` `+0x448`, `0x821A05E4` `+0x3A4`, `0x821A066C` `+0x4C4`, `0x821A0B64` `+0x5A4`) plus direct pass safety guards (`sub_821A4028`, `sub_821A2C10`, `sub_821A26C8`, `sub_821A5F98`).
+  * `app/src/majin/majin_timing.cpp`: `majin_skip_intro_logos` (default `true` on Switch) via `sub_821CEB68` + `sub_823D4B80` (zero 60 FPS code, zero `<windows.h>`).
+  * `app/src/majin/majin_language.cpp`: independent `majin_text_language` and `majin_audio_language` via `sub_8216F170` + `sub_821AB0A0` using in-memory VFS asset probing (`REX_KERNEL_STATE()->file_system()->ResolvePath`).
+  * `app/src/majin/majin_menu_rows.cpp`: registered all Stage 5 toggles in the `L+R+MINUS` in-game Settings menu via `blur::SetGameMenuRows` (live hot-reload for DoF, Bloom, Sun God-Rays, Draw Distance, and Handheld/Docked resolution).
+
+### 7.3 Switch Display, Resolution & Pacing Defaults (`5.3`)
+* Enabled `asura_renut_scale_without_composite_list = true` in `app/majin_switch_defaults.toml` so `reNut` applies internal resolution scaling cleanly with `banjo_renut_smaa_after_ps = ""`.
+* Defaults: handheld **`960×540`** (`banjo_renut_render_height_handheld = 540`), docked **`1280×720`** (`banjo_renut_render_height_docked = 720`, `banjo_renut_display_height_docked = 720`), `frame_cap = "30"`, `banjo_deko3d_swap_interval = 2`, `msaa_level = 1`, `banjo_renut_smaa = false`, stock clocks (`1020 MHz` CPU, `460.8 MHz` handheld GPU profile `0x92220008`, `1331.2 MHz` EMC).
+
+### 7.4 Real-Hardware Stage 5 Benchmark (`renut_009`–`012.log`, `rex_profile.log`)
+* **Test environment:** Real Nintendo Switch hardware at **stock clocks** (`CPU 1020.0 MHz`, `GPU 460.8 MHz`, `EMC 1331.2 MHz`), **4 cores active (`mask 0xF`)**, `SoC 43.6 °C`, NRO `72.1 MB` (MD5 `826948cd4d31ec0285bbff7fd9bb59f5`).
+* **Before (Stage 4 `renut_008.log`, `720p`, DoF/Bloom ON, `draw_distance = 1.0`) vs. After (Stage 5 `renut_009`–`012.log`, `540p`, DoF/Bloom OFF, `draw_distance = 0.5–0.7`):**
+  * **GPU time:** **`43.08–44.78 ms/frame` → `17.47–22.93 ms/frame`** (**>50% GPU time cut**; `10–16 ms` headroom under the `33.33 ms` 30 FPS budget in every gameplay window!).
+  * **Render thread CPU:** **`13.38–15.41 ms/frame` → `6.07–10.65 ms/frame`** (**~40% reduction**).
+  * **Colour resolves:** **`~37/frame` → `~18/frame`** (**50% fewer full-screen resolves**).
+  * **Runtime `uam` compiles:** **`0` compiles (`0 ms`, `1,165` DKSH cache hits)**; **`0` errors**, **`0` emulated/SEH page faults**.
+  * **Intro logo skip:** Verified live (`[Majin Skip Logos] bypassed startup logo movie and fades (state 0 -> 4)`).
+* **Bottleneck Shift Identified for Stages 6 & 7:**
+  * Gameplay now locks at **`29.5–30.00 fps`** across most areas, with remaining dips to **`22.6–25.9 fps`** proven to be **100% guest CPU-bound** (in the slowest `22.60 fps` window, `GPU = 18.93 ms` and `render = 8.42 ms` with `0.0 ms` renderer waits).
+  * Per-thread profile (`rex_profile.log`) reveals `CPU total 233–247%` (of `400%`) with all guest threads (`[HX] Main Thread` `73–79%`, `XT@82901548` `47–50%`, `XT@827DFB00` workers `28–35%` + `22–29%` + `12%` + `8%`, `XMA Decoder` `8%`) plus `renut render` (`20%` on Core 1) crowded onto Cores `0–2` (`mask 0x7`), while Core 3 (`mask 0x8`) is **93% idle** (`renut stage 4.1%` + `Audio Worker 2.5%`). Directly motivates **Stage 6** (censuses, thread/core placement, indirect promotions, stereo audio) and **Stage 7** (2 ms hardware sampling, localized hot copies, SDK+App LTO/PGO).

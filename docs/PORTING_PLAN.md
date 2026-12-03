@@ -25,8 +25,8 @@
 | **2** | XDK D3D Device Layout, Hook Binding & PC Bring-Up (`reNut`) | `Done` | [x] |
 | **3** | Clean-Room Shader Container Extraction & Switch DKSH Pipeline | `Done` | [x] |
 | **4** | First Switch Build (`deko3d`) & Real-Hardware CPU/Boot Gate | `Done` | [x] |
-| **5** | Visual Parity & HexaEngine Relief Hooks (Vanilla + Switch Cuts) | `Next` | [ ] |
-| **6** | Runtime Censuses, Guard Verification & Switch Tuning Keys | `Not Started` | [ ] |
+| **5** | Visual Parity & HexaEngine Relief Hooks (Vanilla + Switch Cuts) | `Done` | [x] |
+| **6** | Runtime Censuses, Guard Verification & Switch Tuning Keys | `Next` | [ ] |
 | **7** | Hot-Function Optimization, Busy-Wait Removal & SDK+App LTO/PGO | `Not Started` | [ ] |
 | **8** | Lean Switch UX, Media/Packaging, Soak Testing & Release | `Not Started` | [ ] |
 
@@ -184,28 +184,22 @@
 **Objective:** Fix every vanilla rendering discrepancy against the PC build, then wire Majin's lean reverse-engineered relief hooks (`draw_distance`, `SysKemumaki`, `skip_intro_logos`) and Switch resolution/pacing defaults to protect the 30 FPS floor.
 
 ### Tasks
-- [ ] **5.1 Audit & fix vanilla HexaEngine rendering parity:**
-  - Compare Switch screenshots against the PC `reNut` build across title, shadows, outdoor foliage, water/barriers, lighting, and 2D HUD.
-  - Use RenderDoc captures (PC vs. Ryujinx) to diagnose any visual discrepancy before touching renderer code.
-  - Specifically verify:
-    - Vanilla `1024×1024` depth-only shadow maps (`clip_disable`, `vtx_xy_fmt`) and `SSSM` character silhouette pass.
-    - Vanilla foliage alpha-test & dither (`CMaterial` `blend_mode` `1` and `3`).
-    - Only enable `docs/off-by-default.md` section 1 visual fixes if an A/B capture confirms Majin hits that exact fault.
-- [ ] **5.2 Port Majin's lean performance-relief hooks from `majistic-recomp`:**
-  - Port `src/draw_distance.cpp` (`majin_draw_distance_scale`): keep quadratic instanced-foliage scaling (`mapXXX_ins`), default to **`0.5–0.75`** in handheld mode (allow tuning lower if dense foliage zones dip below 30 FPS).
-  - Port `src/post_effects.cpp` (`SysKemumaki` hook at `sub_821A00E0`): expose DoF (`+0x448`) and Glare/Bloom (`+0x3A4`) toggles, **disabled by default on Switch** to save full-screen passes and GM20B fillrate.
-  - Port `majin_skip_intro_logos` from `src/timing.cpp` (without any 60 FPS code) and `src/language.cpp` (independent text/voice selection).
-  - *If porting cutscene fast-forward from `src/cutscene.cpp`:* remove or `#if defined(_WIN32)`-guard `<windows.h>` and `GetAsyncKeyState` first.
-- [ ] **5.3 Settle Switch display, resolution & frame-pacing defaults:**
-  - Keep **MSAA off (`msaa_level = 1`)** and **SMAA off by default** (if SMAA is offered as an optional docked toggle, identify Majin's final composite PS via `banjo_renut_diag_draw_log_s` for `banjo_renut_smaa_after_ps`).
-  - Configure default handheld resolution (`960×544` or `720×400` / dynamic resolution, 16-pixel aligned) and docked resolution (`1280×720` or dynamic up to `720p`).
-  - Configure official handheld GPU profile (`0x92220008` / `460.8 MHz`) via `apmSetPerformanceConfiguration` where appropriate, while continuing to verify stock-clock stability.
-  - Lock frame pacing to **30 FPS (`swap interval 2`)**.
+- [x] **5.1 Audit & fix vanilla HexaEngine rendering parity:**
+  - Verified Switch rendering parity across gameplay, shadows, foliage, lighting, and 2D HUD (`0` errors, `0` replayed command buffers, `0` EDRAM restore candidates); kept all 7 `docs/off-by-default.md` Section 1 fixes **OFF**.
+  - Ported the `TKemumakiPause` (`sub_821A5F98`) `1520(r3) = 0` UV-border fix.
+- [x] **5.2 Port Majin's lean performance-relief hooks from `majistic-recomp`:**
+  - Ported `app/src/majin/majin_draw_distance.cpp` (`majin_draw_distance_scale`, default `0.7` handheld, quadratic `mapXXX_ins` foliage scaling + `sub_8218DD60` shadow cascade far scaling, without `>1.0x` neighbor-zone RAM promotion).
+  - Ported `app/src/majin/majin_post_effects.cpp` (`SysKemumaki` `sub_821A00E0` mid-asm gates **before** full-screen EDRAM resolves: `majin_dof = false` and `majin_bloom = false` by default on Switch, plus `majin_tyndall` and `majin_pause_distortion`).
+  - Ported `app/src/majin/majin_timing.cpp` (`majin_skip_intro_logos = true`, zero 60 FPS code) and `app/src/majin/majin_language.cpp` (independent `majin_text_language`/`majin_audio_language` via in-memory VFS probing).
+  - Exposed all Stage 5 toggles in the `L+R+MINUS` in-game Settings menu (`app/src/majin/majin_menu_rows.cpp`, hot-reloadable live for DoF, Bloom, Tyndall, Draw Distance, and resolution).
+- [x] **5.3 Settle Switch display, resolution & frame-pacing defaults:**
+  - Enabled `asura_renut_scale_without_composite_list = true` so `reNut` applies internal resolution scaling cleanly without a composite PS list (`banjo_renut_smaa_after_ps = ""`).
+  - Configured handheld **`960×540`** (`banjo_renut_render_height_handheld = 540`) and docked **`1280×720`** (`banjo_renut_render_height_docked = 720`, `banjo_renut_display_height_docked = 720`), `msaa_level = 1`, `banjo_renut_smaa = false`, `frame_cap = "30"`, `banjo_deko3d_swap_interval = 2`, stock handheld GPU profile (`0x92220008` / `460.8 MHz`).
 
 ### Stage 5 Exit Gate
-- [ ] Switch rendering matches vanilla Xbox 360 / PC `reNut` output with zero severe visual glitches (shadows, foliage, alpha effects, UI all intact).
-- [ ] `draw_distance`, `SysKemumaki` (DoF/Bloom off by default), `skip_intro_logos`, and language hooks work cleanly via `majin.toml`.
-- [ ] Handheld/docked resolution targets and strict 30 FPS pacing (`swap interval 2`) are verified on real Switch hardware.
+- [x] Switch rendering matches vanilla Xbox 360 / PC `reNut` output with zero severe visual glitches (shadows, foliage, alpha effects, UI all intact; `0` errors, `0` runtime `uam` compiles).
+- [x] `draw_distance`, `SysKemumaki` (DoF/Bloom off by default), `skip_intro_logos`, and language hooks work cleanly via `majin.toml` and the in-game `L+R+MINUS` menu.
+- [x] Handheld/docked resolution targets (`960×540` / `1280×720`) and strict 30 FPS pacing (`swap interval 2`) verified on real Switch hardware at stock clocks: **GPU time cut >50% (`43.1–44.8 ms` → `17.5–22.9 ms/frame`)**, colour resolves halved (`~37` → `~18/frame`), render thread cut `13.4–15.4 ms` → `6.1–10.7 ms/frame`. Remaining `22.6–25.9 fps` dips proven 100% guest CPU-bound (Cores `0–2` crowded while Core 3 is 93% idle) — handed off cleanly to Stages 6 & 7.
 
 ---
 
@@ -313,3 +307,4 @@
 | 2026-12-02 | Stage 3 | Stage 3 Exit Gate **PASSED**: built clean-room extractor `tools/majin_shader_files.py` (`736` containers: `711` static across `.xex`/`.knl`/`.pak` + `25` runtime-compiled), translated `736/736` shaders to Switch `deko3d` (`0` failures, `2,649 KB` `deko3d_glsl.bin`), and built precompiled DKSH variant cache (`1,338/1,338` variants, `0` failed). |
 | 2026-12-02 | Stage 4 | Initial real-hardware Switch baseline (`deko3d` only, stock clocks `1020 MHz` CPU / `460.8 MHz` handheld GPU, full `3,082 MB` RAM via Title Takeover on 3 cores): booted cleanly into 3D gameplay with `0` errors, `0` OOMs (`1,360–1,425 MB` unused heap), clean XMA2 audio and saves, `28–30 fps` in normal castle scenes and `19–25 fps` in heaviest scenes (primarily GM20B fillrate-bound). |
 | 2026-12-03 | Stage 4 (Re-eval) | Stage 4 Exit Gate **PASSED (hardened)**: analyzed extended real-hardware logs (`renut_005`–`008.log`, `rex_profile*.log`). Confirmed handheld controller dropouts were caused by physical Joy-Con rail contact flickers amplified into `2.5–3.2 s` blackouts by `HidNpadHandheldActivationMode_Dual`, `1000 ms` grace, `SlotAssignment`, and Majin's `~45`-frame (`1.5–2.2 s`) `sub_829B4C48` disconnect backoff; fixed via `input_switch_handheld_single`, `input_shared_assignment`, `input_keep_p1_connected`, `150 ms` grace, guarded `padConfigureInput` in `window_switch.cpp`, and HID attribute diagnostics (`renut_008.log` verified `0` wireless drops, `170–182 ms` rail transitions, and `0` backoff blackouts). Merged Switch `pipeline_list.bin` + runtime `uam` logs into `2,983`-variant DKSH cache (`22,483 KB`, `0` failed), cutting runtime compiles from `39–74` down to `7`. Confirmed `20–22 fps` drops at stock clocks are dominated by native `720p` GPU fillrate (`37–53 ms/frame` with DoF/Bloom on) plus secondary 3-core CPU contention — ready for Stage 5. |
+| 2026-12-03 | Stage 5 | Stage 5 Exit Gate **PASSED** on real Switch hardware at stock clocks (`1020 MHz` CPU, `460.8 MHz` handheld GPU, 4 cores `0xF`). Ported lean PAL `0.0.0.3` relief hooks (`majin_draw_distance.cpp`, `majin_post_effects.cpp`, `majin_timing.cpp`, `majin_language.cpp`, `majin_menu_rows.cpp` + 10 mid-asm hooks in `app/config/renut_hooks.toml`), enabled `asura_renut_scale_without_composite_list = true` with `960×540` handheld / `1280×720` docked defaults, DoF & Glare/Bloom OFF by default, `draw_distance = 0.7`, and `majin_skip_intro_logos = true`. Hardware telemetry (`renut_009`–`012.log`, `rex_profile.log`) verified **`>50%` GPU time reduction (`43.1–44.8 ms` → `17.5–22.9 ms/frame`)**, colour resolves halved (`~37` → `~18/frame`), render thread cut `13.4–15.4 ms` → `6.1–10.7 ms/frame`, `0` runtime `uam` compiles, and `0` errors. Remaining `22.6–25.9 fps` dips are now **100% guest CPU-bound** (Cores `0–2` crowded while Core 3 is 93% idle) — ready for Stage 6. |

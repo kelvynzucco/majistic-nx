@@ -1,1 +1,73 @@
-# majistic-nx: mid-asm hooks (populated in Stages 2 & 5).
+# majistic-nx: PAL (0.0.0.3, Title ID 4E4D0816, Media ID 67BD87EF) mid-asm hooks.
+# Ported selectively from majistic-recomp for Stage 5 performance relief (no 60 FPS or ReIGlue hooks).
+
+# --- Draw Distance Multiplier (app/src/majin/majin_draw_distance.cpp) ---
+# Character & Gimmick CPU distance culling thresholds in sub_8233DE98 (model+644 == 0: 636(r31) per-object and 120(r11) global)
+[[midasm_hook]]
+address = 0x8233E0F8
+name = "Majin_DrawDistanceScale"
+registers = ["f13"]
+after_instruction = true
+
+[[midasm_hook]]
+address = 0x8233E108
+name = "Majin_DrawDistanceScale"
+registers = ["f13"]
+after_instruction = true
+
+# Instanced vegetation (mapXXX_ins, model+644 != 0) CPU distance culling thresholds in sub_8233DE98 (636(r31))
+[[midasm_hook]]
+address = 0x8233E270
+name = "Majin_InstanceDrawDistanceScale"
+registers = ["f13"]
+after_instruction = true
+
+[[midasm_hook]]
+address = 0x8233E2B4
+name = "Majin_InstanceDrawDistanceScale"
+registers = ["f5"]
+after_instruction = true
+
+# Foliage / Bush / Grass GPU shader fade-out threshold (636(r28) -> constant 3164(r25)) in sub_8218B600 (r22 = CMaterial*, r28 = CModel*)
+[[midasm_hook]]
+address = 0x8218B8E4
+name = "Majin_FoliageFadeScale"
+registers = ["f12", "r22", "r28"]
+after_instruction = true
+
+# Instanced vegetation with isCullByDistance == 0 (loc_8218B910 in sub_8218B600): apply smooth fade when scale < 1.0x
+[[midasm_hook]]
+address = 0x8218B924
+name = "Majin_FoliageCullOffFade"
+registers = ["r5", "r22", "r28", "r29"]
+after_instruction = true
+
+# --- Post-Effect Switches (app/src/majin/majin_post_effects.cpp) ---
+# SysKemumaki (sub_821A00E0): gate each pass BEFORE its full-screen EDRAM resolve.
+# DoF enabled flag (1096(r28) = +0x448) before cmplwi cr6, r11, 0
+[[midasm_hook]]
+address = 0x821A0578
+name = "Majin_DofEnabled"
+registers = ["r11"]
+after_instruction = false
+
+# Glare & Bloom enabled flag (932(r28) = +0x3A4) before cmplwi cr6, r11, 0
+[[midasm_hook]]
+address = 0x821A05E4
+name = "Majin_BloomEnabled"
+registers = ["r11"]
+after_instruction = false
+
+# Volumetric sun god-rays (Tyndall) enabled flag (1220(r28) = +0x4C4) before cmplwi cr6, r11, 0
+[[midasm_hook]]
+address = 0x821A066C
+name = "Majin_TyndallEnabled"
+registers = ["r11"]
+after_instruction = false
+
+# Pause / map transition distortion factor (1444(r28) = +0x5A4) before fcmpu cr6, f0, f31
+[[midasm_hook]]
+address = 0x821A0B64
+name = "Majin_PauseDistortionEnabled"
+registers = ["f0"]
+after_instruction = false
