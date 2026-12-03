@@ -76,6 +76,17 @@ REXCVAR_DEFINE_STRING(input_script_p4, "", "Input",
 REXCVAR_DEFINE_BOOL(input_rumble, true, "Input",
                     "Controller vibration: the game's own rumble (on by default). false = controllers only get zero "
                     "vibration");
+// majistic-nx: single-player resilience on Switch — merge all connected physical pads into guest user 0 (so a split
+// or wireless Joy-Con cannot be marooned on player 2) and keep user 0 returning neutral X_ERROR_SUCCESS during brief
+// disconnect/reconnect transitions so games with long disconnect polling backoffs (Majin: ~45 frames / 1.5-2.2 s)
+// resume input on the very first frame the controller returns.
+REXCVAR_DEFINE_BOOL(input_shared_assignment, false, "Input",
+                    "Merge every connected controller into Player 1 (SharedAssignment) for single-player games. "
+                    "false: per-slot assignment (SlotAssignment)")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+REXCVAR_DEFINE_BOOL(input_keep_p1_connected, false, "Input",
+                    "Keep Player 1 (user 0) reporting a neutral connected gamepad during transient controller "
+                    "disconnects so games do not enter multi-second disconnect polling backoffs");
 namespace rex::input {
 
 namespace {
@@ -506,6 +517,21 @@ X_RESULT InputSystem::GetCapabilities(uint32_t user_index, uint32_t flags,
   std::vector<DeviceId>& ids = UserDeviceScratch();  // blur-nx (2026-11-17, audit #27)
   assignment_->DevicesForUser(user_index, ids);
   if (ids.empty()) {
+    if (user_index == 0 && REXCVAR_GET(input_keep_p1_connected)) {
+      std::memset(out_caps, 0, sizeof(*out_caps));
+      out_caps->type = 0x01;      // XINPUT_DEVTYPE_GAMEPAD
+      out_caps->sub_type = 0x01;  // XINPUT_DEVSUBTYPE_GAMEPAD
+      out_caps->gamepad.buttons = 0xF3FF;
+      out_caps->gamepad.left_trigger = 0xFF;
+      out_caps->gamepad.right_trigger = 0xFF;
+      out_caps->gamepad.thumb_lx = static_cast<int16_t>(0xFFFFu);
+      out_caps->gamepad.thumb_ly = static_cast<int16_t>(0xFFFFu);
+      out_caps->gamepad.thumb_rx = static_cast<int16_t>(0xFFFFu);
+      out_caps->gamepad.thumb_ry = static_cast<int16_t>(0xFFFFu);
+      out_caps->vibration.left_motor_speed = 0xFFFFu;
+      out_caps->vibration.right_motor_speed = 0xFFFFu;
+      return X_ERROR_SUCCESS;
+    }
     return X_ERROR_DEVICE_NOT_CONNECTED;
   }
 
@@ -614,8 +640,25 @@ X_RESULT InputSystem::GetState(uint32_t user_index, X_INPUT_STATE* out_state) {
     }
   }
 
+  static uint32_t last_p1_packet = 0;
+  static bool p1_was_connected = false;
   if (!any) {
+    if (user_index == 0 && REXCVAR_GET(input_keep_p1_connected)) {
+      if (p1_was_connected) {
+        ++last_p1_packet;
+        p1_was_connected = false;
+      }
+      if (out_state) {
+        std::memset(out_state, 0, sizeof(*out_state));
+        out_state->packet_number = last_p1_packet;
+      }
+      return X_ERROR_SUCCESS;
+    }
     return X_ERROR_DEVICE_NOT_CONNECTED;
+  }
+  if (user_index == 0) {
+    p1_was_connected = true;
+    last_p1_packet = std::max(last_p1_packet, static_cast<uint32_t>(merged.packet_number));
   }
   if (out_state) {
     *out_state = merged;
@@ -764,7 +807,12 @@ std::unique_ptr<InputSystem> CreateDefaultInputSystem(bool tool_mode) {
   // NOP driver (primary in tool mode, fallback otherwise)
   uint8_t nop_index = tool_mode ? 0 : 1;
   input->AddDriver(std::make_unique<nop::NopInputDriver>(nullptr, nop_index));
-  input->SetDeviceAssignment(std::make_unique<SlotAssignment>());
+  if (REXCVAR_GET(input_shared_assignment)) {
+    input->SetDeviceAssignment(std::make_unique<SharedAssignment>());
+    REXLOG_INFO("InputSystem: SharedAssignment enabled (all controllers feed Player 1)");
+  } else {
+    input->SetDeviceAssignment(std::make_unique<SlotAssignment>());
+  }
   return input;
 }
 

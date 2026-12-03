@@ -206,10 +206,14 @@ void ReadUiEntry(UiEntry& output, float touch_to_logical_x, float touch_to_logic
   static PadState gamepad{};
   if (!prepared) {
     // Reference-counted in libnx: the menu does not depend on the input driver
-    // having started HID first.
+    // having started HID first. Avoid calling padConfigureInput a second time
+    // from the UI thread if SwitchInputDriver::Setup() already configured HID.
     hidInitialize();
     hidInitializeTouchScreen();
-    padConfigureInput(4, HidNpadStyleSet_NpadStandard);
+    u32 style_set = 0;
+    if (R_FAILED(hidGetSupportedNpadStyleSet(&style_set)) || style_set == 0) {
+      padConfigureInput(4, HidNpadStyleSet_NpadStandard);
+    }
     padInitializeAny(&gamepad);
     prepared = true;
   }

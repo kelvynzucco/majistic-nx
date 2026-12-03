@@ -120,6 +120,13 @@ REXCVAR_DEFINE_INT32(input_switch_disconnect_grace_ms, 1000, "Input",
                      "the game is told it is gone (a Bluetooth hiccup or a layout change clears in well under a "
                      "second); a controller that connects meanwhile (the handheld's Joy-Cons taken off, a new pad) ends "
                      "it at once. 0: reported at once, as before");
+// majistic-nx: allow Horizon's handheld Npad to stay active with a single attached Joy-Con so a rail-contact flicker
+// on one side does not drop the other half; paired with SharedAssignment, a detached/wireless Joy-Con on No1 merges
+// back into Player 1 seamlessly.
+REXCVAR_DEFINE_BOOL(input_switch_handheld_single, false, "Input",
+                    "Configure Horizon's handheld Npad activation mode to Single (1 Joy-Con keeps handheld active so a "
+                    "brief rail flicker on one Joy-Con does not drop the other side). false: system default (Dual)")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 // ilomilo-nx (2026-11-25, the user's console: in ilomilo's multiplayer player 1's controller was "not signed in", player
 // 2's could start it): by connection order, a controller that connected or woke after another was a later player than
 // its lights say, and only player 1 has the profile.
@@ -458,6 +465,9 @@ struct SwitchInputDriver::Slot {
   // there), and the connection count then (another pad connecting ends the grace).
   int64_t disconnected_since_ns = 0;
   uint32_t disconnected_at_count = 0;
+  // majistic-nx: track last HID style/attributes to log single-side rail/wireless drops without per-frame spam.
+  uint32_t last_style = 0;
+  uint32_t last_attributes = 0;
 
   X_INPUT_STATE state{};
   bool state_changed = false;
@@ -670,6 +680,14 @@ X_STATUS SwitchInputDriver::Setup() {
     return X_STATUS_UNSUCCESSFUL;
   }
   padConfigureInput(kPlayerCount, HidNpadStyleSet_NpadStandard);
+  if (REXCVAR_GET(input_switch_handheld_single)) {
+    const Result hrc = hidSetNpadHandheldActivationMode(HidNpadHandheldActivationMode_Single);
+    if (R_FAILED(hrc)) {
+      REXLOG_WARN("SwitchInputDriver: hidSetNpadHandheldActivationMode(Single) failed: 0x{:08X}", unsigned(hrc));
+    } else {
+      REXLOG_INFO("SwitchInputDriver: handheld activation mode set to Single (input_switch_handheld_single)");
+    }
+  }
   // Single Joy-Cons are held sideways (input_joycon_sideways): the hold type is for the system's own applets; the
   // stick still comes as the Joy-Con is built and Poll turns it (input_joycon_sideways_stick).
   if (REXCVAR_GET(input_joycon_sideways)) {
@@ -844,10 +862,26 @@ void SwitchInputDriver::Poll(size_t index) {
       slot.vibration_count = 0;
     } else {
       slot.id = DeviceId::kInvalid;
+      slot.last_style = 0;
+      slot.last_attributes = 0;
     }
   }
   if (!connected) {
     return;
+  }
+
+  {
+    const uint32_t style = padGetStyleSet(&slot.pad);
+    const uint32_t attrs = padGetAttributes(&slot.pad);
+    if (style != slot.last_style || attrs != slot.last_attributes) {
+      slot.last_style = style;
+      slot.last_attributes = attrs;
+      REXLOG_INFO("SwitchInputDriver: pad {} style=0x{:X} attr=0x{:X} (wired={} L:{}{} R:{}{})", index, style, attrs,
+                  (attrs & HidNpadAttribute_IsWired) ? 1 : 0, (attrs & HidNpadAttribute_IsLeftConnected) ? 1 : 0,
+                  (attrs & HidNpadAttribute_IsLeftWired) ? "w" : "b",
+                  (attrs & HidNpadAttribute_IsRightConnected) ? 1 : 0,
+                  (attrs & HidNpadAttribute_IsRightWired) ? "w" : "b");
+    }
   }
 
   uint64_t held = padGetButtons(&slot.pad);
@@ -1145,8 +1179,20 @@ void SwitchInputDriver::EnumerateDevices(std::vector<DeviceInfo>& out) {
     return;
   }
   std::lock_guard<std::mutex> lock(mutex_);
+  const uint32_t count_before = connection_counter_;
   for (size_t i = 0; i < kSlotCount; ++i) {
     Poll(i);
+  }
+  // If a later slot connected during this sweep, immediately terminate any earlier slot's disconnect grace so the
+  // newly connected pad does not wait an extra refresh interval to take Player 1.
+  if (connection_counter_ != count_before) {
+    for (size_t i = 0; i < kSlotCount; ++i) {
+      if (slots_[i]->disconnected_since_ns != 0) {
+        Poll(i);
+      }
+    }
+  }
+  for (size_t i = 0; i < kSlotCount; ++i) {
     const Slot& slot = *slots_[i];
     if (!slot.connected) {
       continue;

@@ -44,3 +44,15 @@ blur_xma_cache_governor = true
 # Everyday Switch build carries no hot-copy guard forms.
 banjo_hot_guard_calls = 0
 banjo_hot_guard_period = 0
+
+# Single-player Switch input resilience:
+# - SharedAssignment merges all active pads into Player 1 (prevents a split Joy-Con from going to Player 2)
+# - Handheld Single activation mode keeps the opposite Joy-Con live during a one-side rail contact flicker
+# - Keep P1 connected with neutral state during transient drops to avoid Majin's ~45-frame (1.5-2.2 s) backoff
+# - Short disconnect grace (150 ms) avoids freezing stale input for a full second on rail transitions
+input_shared_assignment = true
+input_keep_p1_connected = true
+input_switch_handheld_single = true
+input_switch_disconnect_grace_ms = 150
+input_joycon_sideways = false
+input_joycon_sideways_stick = false

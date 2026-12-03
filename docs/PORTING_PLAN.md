@@ -22,10 +22,10 @@
 | :---: | :--- | :---: | :---: |
 | **0** | Toolchain, Clean Base Import & Repository Hygiene | `Done` | [x] |
 | **1** | Essential Majin Patches, Manifests & Clean Codegen (PC) | `Done` | [x] |
-| **2** | XDK D3D Device Layout, Hook Binding & PC Bring-Up (`reNut`) | `Not Started` | [ ] |
-| **3** | Clean-Room Shader Container Extraction & Switch DKSH Pipeline | `Not Started` | [ ] |
-| **4** | First Switch Build (`deko3d`) & Real-Hardware CPU/Boot Gate | `Not Started` | [ ] |
-| **5** | Visual Parity & HexaEngine Relief Hooks (Vanilla + Switch Cuts) | `Not Started` | [ ] |
+| **2** | XDK D3D Device Layout, Hook Binding & PC Bring-Up (`reNut`) | `Done` | [x] |
+| **3** | Clean-Room Shader Container Extraction & Switch DKSH Pipeline | `Done` | [x] |
+| **4** | First Switch Build (`deko3d`) & Real-Hardware CPU/Boot Gate | `Done` | [x] |
+| **5** | Visual Parity & HexaEngine Relief Hooks (Vanilla + Switch Cuts) | `Next` | [ ] |
 | **6** | Runtime Censuses, Guard Verification & Switch Tuning Keys | `Not Started` | [ ] |
 | **7** | Hot-Function Optimization, Busy-Wait Removal & SDK+App LTO/PGO | `Not Started` | [ ] |
 | **8** | Lean Switch UX, Media/Packaging, Soak Testing & Release | `Not Started` | [ ] |
@@ -172,10 +172,10 @@
   - Record all baseline numbers in `docs/majin-notes.md` *(Section 6; outdoor foliage areas to be re-measured after Stage 5 relief hooks)*.
 
 ### Stage 4 Exit Gate
-- [x] `majistic-nx.nro` boots cleanly to playable 3D gameplay on **real Switch hardware** (full RAM `3,082 MB`, 3 cores active; 4-core forwarder ready).
-- [x] Zero OOM crashes; free heap (`1,360–1,425 MB` unused) and texture memory (`79–114 MB`) stay stable across zone transitions.
-- [x] Controls, saves, and XMA2 audio function cleanly on real hardware (`0` errors across `5,136` log lines).
-- [x] Baseline stock-clock CPU/GPU profiling metrics are recorded in `docs/majin-notes.md`.
+- [x] `majistic-nx.nro` boots cleanly to playable 3D gameplay on **real Switch hardware** (`72.1 MB`, MD5 `863ba9311a6b3a1094b9da355d89d1a2`, full RAM `3,082 MB`, 3 cores active; 4-core forwarder ready).
+- [x] Zero OOM crashes; free heap (`1,360–1,425 MB` unused) and texture memory (`79–162 MB`) stay stable across zone transitions.
+- [x] Controls, saves, and XMA2 audio function cleanly on real hardware (`0` errors across `renut_001`–`008.log`); Switch HID input hardened against Joy-Con rail-contact flickers (`HidNpadHandheldActivationMode_Single`, `SharedAssignment`, `input_keep_p1_connected` eliminating Majin's ~45-frame disconnect backoff, `150 ms` grace, and guarded `padConfigureInput`).
+- [x] Baseline & extended-play stock-clock CPU/GPU profiling metrics (`GPU 37–53 ms/frame` fillrate-bound at native `720p` with DoF/Bloom on; `2,983`-variant DKSH cache merged with `0` failures) are recorded in `docs/majin-notes.md`.
 
 ---
 
@@ -309,3 +309,7 @@
 | 2026-12-01 | Pre-Stage 0 | Initial living porting plan created targeting `renut_nx_ultimate_base` (`reNut` + `plume` + `deko3d`) for locked 30 FPS at stock clocks on real Nintendo Switch hardware. |
 | 2026-12-01 | Stage 0 | Stage 0 Exit Gate **PASSED**: verified devkitPro (`devkitA64 r30-1` / GCC `16.1.0`, `libnx 4.12.0`, `deko3d 0.5.0`, `switch-tools`, `uam 1.1.0`), installed portlibs (`switch-zlib`, `switch-libopus`, `switch-ffmpeg`), and built standalone host `out/deko3d_tools` (`spirv-cross.exe` + SwitchWakerHD-patched `uam.exe`). Ready to commit Stage 0 and begin Stage 1. |
 | 2026-12-01 | Stage 1 | Stage 1 Exit Gate **PASSED**: identified PAL `0.0.0.3` as XDK `2.0.11164.0` (matches `tools/xdk_2.0.11164_sigs.json`), integrated Majin XMA2 fixes (`empty_packet_recovery.h` + `xma_packet_nav.h`) into `sdk/src/audio/xma_context.cpp`, built host `rexglue.exe`, ran full codegen + `post_codegen.py` (`34,251` functions, `0` unresolved targets), registered 4 callbacks found by `built_ptr_scan.py` (`0 candidates` on re-scan), and passed `cc_entry_census.py` (`none`) + `cc_exit_census.py` (`3` value-independent `twi 31, r0, 22`). Scoped project strictly to **European / PAL (`0.0.0.3`, Media ID `67BD87EF`) only** for widest language coverage and zero dual-edition rework. |
+| 2026-12-02 | Stage 2 | Stage 2 Exit Gate **PASSED**: adapted all 6 `reNut` D3D device layout files to XDK `2.0.11164.0` (`12,888`-byte `D3DDevice`), bound `382` D3D9 hooks (`0` bypassed, `182/182` render-state offsets verified) + `D3DDevice_GpuLoadShaderConstantF`, fixed WMV deadlock (`tail_calls.py --restore`), UI `"empty"` text (`leaf_dead_stores.py`), `PointSize[0]` VS shaders (`736/736` clean), 30 fps crouch-collision pacing, and `vfetchBound` software-instancing `OobTriangleCount` cuts. Verified on PC (`4,561,611` snapshot-delta draws checked with `0` differ, `delta layout guard` retired, locked `29.99 fps`). |
+| 2026-12-02 | Stage 3 | Stage 3 Exit Gate **PASSED**: built clean-room extractor `tools/majin_shader_files.py` (`736` containers: `711` static across `.xex`/`.knl`/`.pak` + `25` runtime-compiled), translated `736/736` shaders to Switch `deko3d` (`0` failures, `2,649 KB` `deko3d_glsl.bin`), and built precompiled DKSH variant cache (`1,338/1,338` variants, `0` failed). |
+| 2026-12-02 | Stage 4 | Initial real-hardware Switch baseline (`deko3d` only, stock clocks `1020 MHz` CPU / `460.8 MHz` handheld GPU, full `3,082 MB` RAM via Title Takeover on 3 cores): booted cleanly into 3D gameplay with `0` errors, `0` OOMs (`1,360–1,425 MB` unused heap), clean XMA2 audio and saves, `28–30 fps` in normal castle scenes and `19–25 fps` in heaviest scenes (primarily GM20B fillrate-bound). |
+| 2026-12-03 | Stage 4 (Re-eval) | Stage 4 Exit Gate **PASSED (hardened)**: analyzed extended real-hardware logs (`renut_005`–`008.log`, `rex_profile*.log`). Confirmed handheld controller dropouts were caused by physical Joy-Con rail contact flickers amplified into `2.5–3.2 s` blackouts by `HidNpadHandheldActivationMode_Dual`, `1000 ms` grace, `SlotAssignment`, and Majin's `~45`-frame (`1.5–2.2 s`) `sub_829B4C48` disconnect backoff; fixed via `input_switch_handheld_single`, `input_shared_assignment`, `input_keep_p1_connected`, `150 ms` grace, guarded `padConfigureInput` in `window_switch.cpp`, and HID attribute diagnostics (`renut_008.log` verified `0` wireless drops, `170–182 ms` rail transitions, and `0` backoff blackouts). Merged Switch `pipeline_list.bin` + runtime `uam` logs into `2,983`-variant DKSH cache (`22,483 KB`, `0` failed), cutting runtime compiles from `39–74` down to `7`. Confirmed `20–22 fps` drops at stock clocks are dominated by native `720p` GPU fillrate (`37–53 ms/frame` with DoF/Bloom on) plus secondary 3-core CPU contention — ready for Stage 5. |
