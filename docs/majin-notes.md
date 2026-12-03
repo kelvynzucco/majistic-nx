@@ -204,3 +204,15 @@ None of the 29 `ReIGlue` / PC visual patches from `majistic-recomp` are ported. 
 * **Bottleneck Shift Identified for Stages 6 & 7:**
   * Gameplay now locks at **`29.5–30.00 fps`** across most areas, with remaining dips to **`22.6–25.9 fps`** proven to be **100% guest CPU-bound** (in the slowest `22.60 fps` window, `GPU = 18.93 ms` and `render = 8.42 ms` with `0.0 ms` renderer waits).
   * Per-thread profile (`rex_profile.log`) reveals `CPU total 233–247%` (of `400%`) with all guest threads (`[HX] Main Thread` `73–79%`, `XT@82901548` `47–50%`, `XT@827DFB00` workers `28–35%` + `22–29%` + `12%` + `8%`, `XMA Decoder` `8%`) plus `renut render` (`20%` on Core 1) crowded onto Cores `0–2` (`mask 0x7`), while Core 3 (`mask 0x8`) is **93% idle** (`renut stage 4.1%` + `Audio Worker 2.5%`). Directly motivates **Stage 6** (censuses, thread/core placement, indirect promotions, stereo audio) and **Stage 7** (2 ms hardware sampling, localized hot copies, SDK+App LTO/PGO).
+
+---
+
+## 8. Stage 6 — Runtime Censuses, Indirect Promotions & Switch Threading Validation
+* Full census methodology, counts, and per-switch pass/fail table documented in `docs/majin-near-exact.md`.
+* **Applied & verified:**
+  * `app/indirect_promotions.txt`: `442` promoted indirect call sites covering `86.3%` of Majin's `1.65M/s` indirect calls (`51,180,843` verified on PC with `0 differences`).
+  * `app/CMakeLists.txt`: Switch default `BLUR_NEAR_EXACT=ON` with `BLUR_NX_SKIP=REX_NX_FCMP_NO_UN` (`#1`, `#17`, `#5`, `#19` enabled; `#2` and `#41` kept exact).
+  * `app/majin_switch_defaults.toml`: `banjo_system_core = 2`, `banjo_system_core_xma = true`, `system_core_duty_cap_pct = 25`, `asura_switch_ui_thread_off_core0 = true`, `switch_thread_priorities = "[HX] Main=0x3A"`, `kernel_handle_lookup_striped = true`, `kernel_critsec_direct_futex = true`, `thread_mutant_acquire_fast = true`, `audio_switch_pump_pairs = true`, plus 0-hit render-thread turn-offs (`ultimate_renut_replay_inherit_same = false`, `sasrt_gpu_skip_inert_draws = false`, `blur_renut_stack_surface_headers = false`, `banjo_renut_tags_check = 256`).
+* **Real-Hardware Switch Result (`renut_013`–`014.log`, NRO `71.6 MB`, MD5 `25a5f53ebe1947a9b3dd4de6349b9283`, stock clocks):**
+  * Heavy outdoor FPS floor improved from `22.60–23.05 fps` (Stage 5) to **`24.72–29.97 fps`** (`0` windows `< 24.7 fps` in 4-core mode), `GPU 18.2–25.3 ms/frame`, `0` errors, `0` runtime `uam` compiles, clean audio (`471/471` buffers).
+  * Ready for **Stage 7** (`banjo_cpu_profiler = true` 2 ms sampling -> localized hot copies -> SDK+App LTO + PGO) to close the final `~15–20%` single-thread guest CPU gap in `[HX] Main Thread` (`74–79.5%`).

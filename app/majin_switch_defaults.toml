@@ -7,10 +7,30 @@ banjo_renut_shader_get_function = true
 masseffect_renderer_native = false
 
 # Threading & stacks: 8 MB pooled guest stacks, 4th core enabled when granted by 39-bit forwarder.
+# Stage 6 empirical tuning (docs/majin-near-exact.md):
+# - banjo_system_core = 2 lets guest workers overflow onto Core 3 (which was 93% idle at mode 1)
+# - banjo_system_core_xma moves XMA Decoder (0x2B, 8%) onto Core 3 with 25% duty cap
+# - [HX] Main Thread raised 1 step (0x3A) above background workers (0x3B); UI kept off Core 0
+# - All 3 census-cleared threading fast paths enabled; audio_switch_pump_pairs halves pump ticks
 switch_guest_stack_mb = 8
 switch_perf_count_calls = false
-banjo_system_core = 1
+banjo_system_core = 2
+banjo_system_core_xma = true
+system_core_duty_cap_pct = 25
+asura_switch_ui_thread_off_core0 = true
+switch_thread_priorities = "[HX] Main=0x3A"
+kernel_handle_lookup_striped = true
+kernel_critsec_direct_futex = true
+thread_mutant_acquire_fast = true
+thread_event_pulse_exact = false
+audio_switch_pump_pairs = true
 log_file_writer = true
+
+# Stage 6 render-thread turn-offs (proven 0-hit in PC Host-50 census):
+ultimate_renut_replay_inherit_same = false
+sasrt_gpu_skip_inert_draws = false
+blur_renut_stack_surface_headers = false
+banjo_renut_tags_check = 256
 
 # Display & rendering (Stage 5.3): 540p handheld / 720p docked, display-paced 30 FPS (swap interval 2), MSAA/SMAA off.
 # asura_renut_scale_without_composite_list enables internal resolution scaling without a composite PS hash list.
