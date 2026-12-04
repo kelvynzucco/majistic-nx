@@ -204,6 +204,10 @@ struct HostTexture {
   // drawn, or a left one drawn out). A colour resolve is left in a target's image only for such a destination, so one
   // that is lost shows what the destination held, never memory nothing wrote.
   bool handover_seeded = false;
+
+  // majistic-nx: Kenney.nl Nintendo Switch button prompt replacement tracking.
+  bool is_prompt_texture = false;
+  bool prompt_replaced = false;
 };
 
 struct TextureBinding {

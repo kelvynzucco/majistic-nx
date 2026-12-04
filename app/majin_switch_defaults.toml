@@ -71,6 +71,7 @@ majin_pause_distortion = true
 majin_foliage_density = 0.0
 majin_draw_distance_scale = 0.7
 majin_fov_scale = 0.8
+majin_button_prompts = "switch"
 majin_skip_intro_logos = true
 majin_text_language = "auto"
 majin_audio_language = "auto"

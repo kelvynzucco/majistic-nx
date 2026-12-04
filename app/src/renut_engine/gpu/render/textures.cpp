@@ -33,6 +33,7 @@
 #include "renut_engine/gpu/render/draw.h"
 #include "renut_engine/gpu/render/graphics_options.h"
 #include "renut_engine/gpu/backend/video.h"
+#include "majin/majin_switch_prompts.h"
 #include <rex/cvar.h>
 
 // Port 397 (Fable 2 NX, 2026-11-26): a lock-driven texture's hash checked at every check, not only while watched (the 8
@@ -990,6 +991,166 @@ bool Upload(HostTexture &t, const TextureFetch &fetch, bool defer_read) {
       ++g_zero_marked;
   }
   banjo::renut_gpu::NoteWorkloadTexUpload(total_upload_bytes);  // deadpool-nx (deadpool_switch_profiler_counters)
+  return true;
+}
+
+// majistic-nx: fast pre-filter for Majin's 36 PAL 0.0.0.3 button prompt textures
+// (2D non-stacked DXT5, 32x32 or 64x64). Called only on create/upload, never on steady frames.
+inline bool IsPromptCandidate(const TextureFetch &fetch) {
+  const GpuTextureFormat fmt = fetch.Format();
+  if (fmt != GpuTextureFormat::FmtDXT4_5 && fmt != GpuTextureFormat::FmtDXT4_5_As16_16_16_16)
+    return false;
+  if (fetch.Dimension() != TextureDimension::Tex2D || fetch.Stacked())
+    return false;
+  u32 w, h, d;
+  fetch.Size(w, h, d);
+  return (w == 32 || w == 64) && (h == 32 || h == 64);
+}
+
+// majistic-nx: hashes guest level-0 DXT5 data and, if it matches a PAL 0.0.0.3 prompt texture
+// while Switch prompts are active, replaces 't' with a 128x128 8-mip RGBA8 Kenney.nl Switch icon.
+bool TryUploadPromptTextureLocked(HostTexture &t, const TextureFetch &fetch, uint64_t content_hash) {
+  if (!IsPromptCandidate(fetch))
+    return false;
+  u32 block_w, block_h;
+  FormatBlockSize(fetch.Format(), block_w, block_h);
+  const TextureLevelLayout layout = GetTextureLevelLayout(fetch, 0);
+  if (!layout.page)
+    return false;
+  const TextureFormatInfo dxt5_info = GetTextureFormatInfo(fetch.Format(), false);
+  const uint32_t blocks_w = (t.width + 3u) / 4u;
+  const uint32_t blocks_h = (t.height + 3u) / 4u;
+  const uint32_t row_bytes = blocks_w * 16u;
+  const size_t level0_bytes = size_t(row_bytes) * blocks_h;
+  if (level0_bytes == 0 || level0_bytes > 4096u)
+    return false;
+
+  LevelSource src;
+  src.pitch_blocks = layout.pitch_texels / block_w;
+  src.height_blocks = layout.height / block_h;
+  src.x_blocks = layout.tail_x_blocks;
+  src.y_blocks = layout.tail_y_blocks;
+  src.z_offset = layout.tail_z;
+  src.base = GuestPhysicalPtr<const uint8_t>((layout.page << 12) + layout.offset);
+
+  uint8_t level0[4096];
+  ReadLevel(dxt5_info, fetch, src, blocks_w, blocks_h, 1, level0, row_bytes, uint32_t(level0_bytes));
+
+  const uint64_t prompt_hash = majin::ComputePromptHash(t.width, t.height, level0, level0_bytes);
+  majin::PromptMipChain mips;
+  bool is_known = false;
+  const bool want_replace = majin::ResolvePromptTexture(prompt_hash, t.width, t.height, mips, is_known);
+  t.is_prompt_texture = is_known;
+  if (!want_replace)
+    return false;
+
+  auto &s = State();
+  plume::RenderDevice *device = Video::Device();
+  plume::RenderCommandList *cmd = s.command_list;
+  if (!device || !cmd)
+    return false;
+
+  constexpr plume::RenderFormat kFormat = plume::RenderFormat::R8G8B8A8_UNORM;
+  const bool need_image = !t.texture || !t.prompt_replaced || t.host_format != kFormat ||
+                          t.alloc_width != mips.width || t.alloc_height != mips.height ||
+                          t.mip_levels != mips.mip_levels;
+  if (need_image) {
+    ++g_texture_epoch;
+    t.base_page = fetch.BasePage();
+    BumpTextureBindings(t);
+    if (t.slot != UINT32_MAX && t.slot != kInvalidDescriptor) {
+      Video::FreeTextureSlotLocked(t.slot);
+      t.slot = UINT32_MAX;
+    }
+    for (HostTexture::SwizzleView &v : t.swizzle_views) {
+      Video::FreeTextureSlotLocked(v.slot);
+      Video::RetireLocked(std::move(v.view));
+    }
+    t.swizzle_views.clear();
+    if (t.level0_slot != UINT32_MAX && t.level0_slot != kInvalidDescriptor) {
+      Video::FreeTextureSlotLocked(t.level0_slot);
+      t.level0_slot = UINT32_MAX;
+    }
+    Video::RetireLocked(std::move(t.level0_view));
+    Video::RetireLocked(std::move(t.view));
+    Video::RetireLocked(std::move(t.texture));
+
+    plume::RenderTextureDesc desc =
+        plume::RenderTextureDesc::Texture2D(mips.width, mips.height, mips.mip_levels, kFormat);
+    t.texture = device->createTexture(desc);
+    if (!TextureCreated(t.texture.get())) {
+      t.texture.reset();
+      ReportDeviceLost(device);
+      return false;
+    }
+    t.texture->setName("majin switch prompt");
+
+    plume::RenderTextureViewDesc view_desc = plume::RenderTextureViewDesc::Texture2D(kFormat);
+    view_desc.mipLevels = mips.mip_levels;
+    view_desc.componentMapping = SwizzleMapping(fetch.Swizzle(), false, kFormat);
+    t.view = t.texture->createTextureView(view_desc);
+    if (!t.view) {
+      Video::RetireLocked(std::move(t.texture));
+      return false;
+    }
+    t.slot = Video::AllocateTextureSlotLocked();
+    if (t.slot == kInvalidDescriptor) {
+      Video::RetireLocked(std::move(t.view));
+      Video::RetireLocked(std::move(t.texture));
+      return false;
+    }
+    Video::SetTextureSlotLocked(t.slot, t.texture.get(), t.view.get());
+
+    t.dimension = TextureDimension::Tex2D;
+    t.host_format = kFormat;
+    t.alloc_width = mips.width;
+    t.alloc_height = mips.height;
+    t.mip_levels = mips.mip_levels;
+    t.extra_levels = 0;
+    t.stacked = false;
+    t.render_target = false;
+    t.view_desc = view_desc;
+    t.view_swizzle = fetch.Swizzle();
+    t.view_swap_red_blue = false;
+    t.layout = plume::RenderTextureLayout::UNKNOWN;
+  }
+
+  t.prompt_replaced = true;
+  t.read_interval = CardsInterval();
+  t.resolve_signature = 0;
+  t.zero_levels = false;
+
+  cmd->barriers(plume::RenderBarrierStage::COPY,
+                plume::RenderTextureBarrier(t.texture.get(), plume::RenderTextureLayout::COPY_DEST));
+  t.layout = plume::RenderTextureLayout::COPY_DEST;
+
+  uint64_t total_upload_bytes = 0;
+  for (uint32_t level = 0; level < mips.mip_levels; ++level) {
+    const uint32_t lw = std::max(1u, mips.width >> level);
+    const uint32_t lh = std::max(1u, mips.height >> level);
+    const uint32_t lvl_row_bytes = lw * 4u;
+    const uint32_t row_pitch = (lvl_row_bytes + 255u) & ~255u;
+    const uint32_t slice_bytes = row_pitch * lh;
+    UploadAllocation staging = s.uploads[s.frame].Allocate(slice_bytes, 512);
+    if (!staging) {
+      t.uploaded = false;
+      return false;
+    }
+    total_upload_bytes += slice_bytes;
+    const uint8_t *src_pixels = mips.LevelData(level);
+    auto *dst_pixels = static_cast<uint8_t *>(staging.cpu);
+    for (uint32_t y = 0; y < lh; ++y)
+      std::memcpy(dst_pixels + size_t(y) * row_pitch, src_pixels + size_t(y) * lvl_row_bytes, lvl_row_bytes);
+
+    cmd->copyTextureRegion(
+        plume::RenderTextureCopyLocation::Subresource(t.texture.get(), level, 0),
+        plume::RenderTextureCopyLocation::PlacedFootprint(
+            staging.ref.ref, kFormat, lw, lh, 1, row_pitch / 4u, staging.ref.offset),
+        0, 0, 0, nullptr);
+  }
+  banjo::renut_gpu::NoteWorkloadTexUpload(total_upload_bytes);
+  t.content_hash = content_hash;
+  t.uploaded = true;
   return true;
 }
 
@@ -2071,7 +2232,7 @@ bool ParkOn() {
 
 bool Parkable(const HostTexture &t) {
   return ParkOn() && t.texture && t.uploaded && t.content_hash && !t.gpu_written && !t.render_target && !t.words &&
-         !t.dynamic && !t.lock_driven && !t.zero_levels;
+         !t.dynamic && !t.lock_driven && !t.zero_levels && !t.is_prompt_texture;
 }
 
 void UnparkAtLocked(size_t i, bool retire) {
@@ -2283,6 +2444,15 @@ uint64_t g_depth_epoch = 1;    // banjo-nx (2026-10-19, render-thread proposal 3
 void AdvanceTextureFrameLocked() {
   ++g_frame;
   g_texture_frame = g_frame;
+  if (majin::UpdatePromptStatePerFrame()) {
+    std::vector<u32> prompt_vas;
+    for (const auto &[va, t] : g_textures) {
+      if (t && t->is_prompt_texture)
+        prompt_vas.push_back(va);
+    }
+    for (u32 va : prompt_vas)
+      ReleaseHostTextureLocked(va);
+  }
   ApplyUnlocksLocked();
   if (g_frame % kEvictCheckFrames == 0)
     EvictIdleTexturesLocked();
@@ -2717,7 +2887,25 @@ TextureBinding BindTextureLocked(u32 texture_va, const TextureFetch &device_fetc
     slot = std::make_unique<HostTexture>();
     slot->guest_va = texture_va;
     std::memcpy(slot->desc, desc, sizeof(desc));
-    if (!Create(*slot, fetch, false, stacked_source ? stacked_source->host_format : plume::RenderFormat::UNKNOWN,
+    bool prompt_created = false;
+    if (!depth_source && !stacked_source && IsPromptCandidate(fetch)) {
+      u32 pw, ph, pd;
+      fetch.Size(pw, ph, pd);
+      slot->base_page = fetch.BasePage();
+      slot->dimension = TextureDimension::Tex2D;
+      slot->guest_format = fetch.Format();
+      slot->info = GetTextureFormatInfo(fetch.Format(), AllSigned(fetch));
+      slot->width = pw;
+      slot->height = ph;
+      slot->depth = 1;
+      slot->scale = scale;
+      const uint64_t chash = CheckedHash(fetch, *slot, fetch.Tiled());
+      prompt_created = TryUploadPromptTextureLocked(*slot, fetch, chash);
+      if (prompt_created)
+        slot->checked_frame = g_frame;
+    }
+    if (!prompt_created &&
+        !Create(*slot, fetch, false, stacked_source ? stacked_source->host_format : plume::RenderFormat::UNKNOWN,
                 stacked_source ? stacked_source->view_swap_red_blue : false, scale)) {
       static uint32_t logged = 0;
       if (logged++ < 16) {
@@ -2774,17 +2962,38 @@ TextureBinding BindTextureLocked(u32 texture_va, const TextureFetch &device_fetc
   } else if (!t.gpu_written && t.checked_frame != g_frame) {
     t.checked_frame = g_frame;
     if (!fetch.Tiled()) {
-      RefreshLinearLocked(t, fetch);
+      if (t.prompt_replaced || IsPromptCandidate(fetch)) {
+        const uint64_t hash = CheckedHash(fetch, t, false);
+        if (!t.uploaded || hash != t.content_hash) {
+          if (!TryUploadPromptTextureLocked(t, fetch, hash)) {
+            if (t.prompt_replaced) {
+              Retire(*slot);
+              slot.reset();
+              return BindTextureLocked(texture_va, device_fetch, fx);
+            }
+            RefreshLinearLocked(t, fetch);
+          }
+        }
+      } else {
+        RefreshLinearLocked(t, fetch);
+      }
     } else {
       const uint64_t hash = CheckedHash(fetch, t, true);  // banjo-nx (2026-10-19, render-thread proposal 1)
       // port 168 (banjo_renut_texture_park): a parked texture of this address with this content goes back in place of
       // an upload (the slot then holds it; bound again from the top, where its check of this frame is already done)
-      if ((!t.uploaded || hash != t.content_hash) && hash &&
+      if (!t.prompt_replaced && !IsPromptCandidate(fetch) && (!t.uploaded || hash != t.content_hash) && hash &&
           TakeParkedLocked(as_stacked ? texture_va | 1 : texture_va, slot, desc, hash))
         return BindTextureLocked(texture_va, device_fetch, fx);
       if (!t.uploaded || hash != t.content_hash) {
-        t.content_hash = hash;
-        t.uploaded = Upload(t, fetch, false);
+        if (!IsPromptCandidate(fetch) || !TryUploadPromptTextureLocked(t, fetch, hash)) {
+          if (t.prompt_replaced) {
+            Retire(*slot);
+            slot.reset();
+            return BindTextureLocked(texture_va, device_fetch, fx);
+          }
+          t.content_hash = hash;
+          t.uploaded = Upload(t, fetch, false);
+        }
       } else if (t.zero_levels && g_frame - t.zero_check_frame >= 8) {
         // dishonored-nx (2026-10-31, dishonored_renut_zero_level_recheck; port 104): a level was all zeros at the upload:
         // the whole data hashed, at most 24 textures a frame, uploaded again once it changed.
@@ -2800,7 +3009,8 @@ TextureBinding BindTextureLocked(u32 texture_va, const TextureFetch &device_fetc
           t.zero_check_frame = g_frame;
           if (ContentHash(fetch, t) != t.zero_hash) {
             ++g_zero_reuploads;
-            t.uploaded = Upload(t, fetch, false);
+            if (!IsPromptCandidate(fetch) || !TryUploadPromptTextureLocked(t, fetch, t.content_hash))
+              t.uploaded = Upload(t, fetch, false);
           }
         }
         static uint64_t report_frame = 0;
@@ -2834,7 +3044,7 @@ TextureBinding BindTextureLocked(u32 texture_va, const TextureFetch &device_fetc
     fx->slot_texture = !depth_source && !stacked_source;  // banjo-nx (2026-10-27): RefreshBindingLocked's
   }
   binding.dimension = t.dimension;
-  const bool want_srgb = !(t.handed_from || t.held_current) &&
+  const bool want_srgb = !t.prompt_replaced && !(t.handed_from || t.held_current) &&
                          (WantHardwareSrgb(fetch, t.host_format) ||  // asura-nx
                           DmcWantHardwareSrgbRgba8(fetch, t, depth_source != nullptr, stacked_source != nullptr));
   binding.slot = SlotForSwizzle(t, swizzle, want_srgb);
@@ -2901,10 +3111,17 @@ bool RefreshBindingLocked(u32 texture_va, const TextureFetch &device_fetch, cons
   }
   t->checked_frame = g_frame;
   if (!fetch.Tiled()) {
+    if (t->prompt_replaced) {
+      if (t->uploaded && CheckedHash(fetch, *t, false) == t->content_hash)
+        return true;
+      return false;
+    }
     RefreshLinearLocked(*t, fetch);
   } else {
     const uint64_t hash = CheckedHash(fetch, *t, true);
     if (!t->uploaded || hash != t->content_hash) {
+      if (t->prompt_replaced || IsPromptCandidate(fetch))
+        return false;
       t->content_hash = hash;
       t->uploaded = Upload(*t, fetch, false);
     }

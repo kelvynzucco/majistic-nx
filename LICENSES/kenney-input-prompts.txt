@@ -1,0 +1,9 @@
+Kenney Input Prompts (1.5A)
+
+Created/distributed by Kenney (www.kenney.nl)
+License: Creative Commons Zero (CC0 1.0 Universal, Public Domain)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+You can use this content for personal, educational, and commercial purposes.
+Used in majistic-nx for Nintendo Switch controller button prompt icons
+(app/src/majin/majin_switch_prompts_data.inc).

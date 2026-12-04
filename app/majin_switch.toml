@@ -16,6 +16,7 @@ majin_tepeu_ambient_vfx = false
 majin_foliage_density = 0.0
 majin_draw_distance_scale = 0.7
 majin_fov_scale = 0.8
+majin_button_prompts = "switch"
 majin_skip_intro_logos = true
 banjo_late_input = true
 banjo_show_fps = true
