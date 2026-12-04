@@ -236,6 +236,7 @@ set(RENUT_SOURCES
     src/majin/majin_draw_distance.cpp
     src/majin/majin_post_effects.cpp
     src/majin/majin_timing.cpp
+    src/majin/majin_save_fix.cpp
     src/majin/majin_language.cpp
     src/majin/majin_menu_rows.cpp
     src/game_menu.cpp  # blur-nx (2026-11-18): the game menu (A+B+X+Y+L+R on the Switch, F8 on the PC)
