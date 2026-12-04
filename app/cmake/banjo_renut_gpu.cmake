@@ -141,7 +141,12 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
         TARGET_DIRECTORY banjo_renut_gpu APPEND PROPERTY COMPILE_OPTIONS "-fno-threadsafe-statics")
 # renut-ultimate: ssasr-nx's batch 4 #18 as an option, OFF: it checked its own copies of these files, and the base's
 # have function-local statics from other ports since. A port that checks its statics turns it on.
-option(SSASR_NO_THREADSAFE_STATICS_MORE "Ten more of the game thread's renderer files without thread-safe statics" OFF)
+if(REXGLUE_PLATFORM_SWITCH)
+    set(_majin_no_ts_more_default ON)
+else()
+    set(_majin_no_ts_more_default OFF)
+endif()
+option(SSASR_NO_THREADSAFE_STATICS_MORE "Ten more of the game thread's renderer files without thread-safe statics (Majin Switch: ON, audited)" ${_majin_no_ts_more_default})
 if(SSASR_NO_THREADSAFE_STATICS_MORE)
     # Port 411 (itc-nx d1948526): set_property, as the block above: set_source_files_properties takes no APPEND PROPERTY
     # form, so turning the option on failed at configure.

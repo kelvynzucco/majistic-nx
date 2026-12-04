@@ -32,6 +32,11 @@ sasrt_gpu_skip_inert_draws = false
 blur_renut_stack_surface_headers = false
 banjo_renut_tags_check = 256
 
+# Offload snapshot delta submission onto Core 3 (run 21 verified: 3.5-4.7% Core 3, ~31% Core 3 idle remaining):
+ssasr_submit_worker = true
+ssasr_submit_worker_core = 3
+dishonored_renut_lockfree_queue = true
+
 # Display & rendering (Stage 5.3): 540p handheld / 720p docked, display-paced 30 FPS (swap interval 2), MSAA/SMAA off.
 # asura_renut_scale_without_composite_list enables internal resolution scaling without a composite PS hash list.
 renut_resolution = "720p"

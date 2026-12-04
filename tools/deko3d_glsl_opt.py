@@ -4611,6 +4611,63 @@ def pass_clampcensus(text):
     return insert_globals(text, CLAMPC_DECL)
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# pass: majin_foliage_alpha — Majin (PAL 0.0.0.3): replace ALU 4x4 Bayer screen-door dither threshold on foliage pixel
+# shaders with a clean alpha cutout (Issue #1, Option A; default mode 'solid' = 8.0 -> uniform alpha >= 0.50).
+# Modes: solid (8.0), smooth (<bayer> * 0.75), lush (4.0), original (unchanged).
+MAJIN_FOLIAGE_ALPHA_MODES = ('solid', 'smooth', 'lush', 'original')
+_MAJIN_BAYER_ROW_RE = re.compile(
+    r'\bvec4 (_\d+) = mix\(mix\(mix\(vec4\(8\.0, 12\.0, 9\.0, 5\.0\), '
+    r'vec4\(16\.0, 4\.0, 1\.0, 13\.0\), equal\([^;]+\)\), '
+    r'vec4\(14\.0, 2\.0, 3\.0, 15\.0\), equal\([^;]+\)\)[^;]+;'
+)
+_MAJIN_BAYER_TERNARY_RE = re.compile(
+    r'( - )(\(\(_\d+(?:\.[xyzw])? == 0\.0\) \? (_\d+)\.[xyzw] : '
+    r'\(\(_\d+(?:\.[xyzw])? == 0\.0\) \? \3\.[xyzw] : '
+    r'\(\(_\d+(?:\.[xyzw])? == 0\.0\) \? \3\.[xyzw] : \3\.[xyzw]\)\)\))'
+)
+
+
+def majin_foliage_alpha_rewrite(text, mode=None):
+    """Rewrite Majin's 4x4 Bayer dither threshold ternary in pixel shaders with discard; returns (text, count)."""
+    if mode is None:
+        mode = os.environ.get('MAJIN_FOLIAGE_ALPHA', 'solid').strip().lower()
+    if mode not in MAJIN_FOLIAGE_ALPHA_MODES:
+        raise ValueError(f'invalid majin_foliage_alpha mode: {mode!r}')
+    if mode == 'original' or 'discard;' not in text or 'vec4(16.0, 4.0, 1.0, 13.0)' not in text:
+        return text, 0
+    span = main_span(text)
+    if not span:
+        return text, 0
+    a0, b0 = span
+    body = text[a0:b0]
+    bayer_rows = set(_MAJIN_BAYER_ROW_RE.findall(body))
+    if not bayer_rows:
+        return text, 0
+    replaced = 0
+
+    def repl(m):
+        nonlocal replaced
+        if m.group(3) not in bayer_rows:
+            return m.group(0)
+        replaced += 1
+        if mode == 'solid':
+            return m.group(1) + '8.0'
+        if mode == 'lush':
+            return m.group(1) + '4.0'
+        return m.group(1) + f'({m.group(2)} * 0.75)'
+
+    new_body = _MAJIN_BAYER_TERNARY_RE.sub(repl, body)
+    if not replaced:
+        return text, 0
+    return text[:a0] + new_body + text[b0:], replaced
+
+
+def pass_majin_foliage_alpha(text):
+    """Replace Majin's 4x4 Bayer screen-door dither threshold with a clean alpha cutout (solid=8.0, smooth=*0.75, lush=4.0, original)."""
+    return majin_foliage_alpha_rewrite(text)[0]
+
+
 PASSES = [
     ('scalecodes', pass_scalecodes),
     ('scale1', pass_scale1),
@@ -4626,6 +4683,7 @@ PASSES = [
     ('predmul', pass_predmul),
     ('sext', pass_sext),
     ('bool01', pass_bool01),
+    ('majin_foliage_alpha', pass_majin_foliage_alpha),  # majistic-nx (Issue #1): before sel so ternary matches cleanly
     ('sel', pass_sel),
     ('alphamask', pass_alphamask),
     ('earlyhoist', pass_earlyhoist),
@@ -4700,6 +4758,7 @@ STAGE_OF['scaledsize'] = 'frag'  # ssasr-nx (2026-12-01): entries 64 + k are the
 STAGE_OF['rcptab'] = 'frag'  # ssasr-nx (2026-12-01)
 STAGE_OF['clampcensus'] = 'frag'  # ssasr-nx (2026-12-01)
 STAGE_OF['preshader'] = 'frag'  # ssasr-nx (2026-12-01): the pixel constant buffer's 257-264
+STAGE_OF['majin_foliage_alpha'] = 'frag'  # majistic-nx (Issue #1): foliage 4x4 Bayer cutout pass
 
 
 def optimise(text, passes=DEFAULT, stage=None, name=None):
@@ -4752,13 +4811,19 @@ def _opt_file(item):
     src_dir, out_dir, name, passes = item
     with open(os.path.join(src_dir, name), encoding='utf-8') as f:
         text = f.read()
-    out = optimise(text, passes, 'frag' if name.startswith('ps_') else 'vert', name[3:19])
+    stage = 'frag' if name.startswith('ps_') else 'vert'
+    bayer_hit = 1 if (stage == 'frag' and 'majin_foliage_alpha' in passes.split(',') and
+                      majin_foliage_alpha_rewrite(text)[1] > 0) else 0
+    out = optimise(text, passes, stage, name[3:19])
     with open(os.path.join(out_dir, name), 'w', encoding='utf-8', newline='\n') as f:
         f.write(out)
-    return 1
+    return 1, bayer_hit
 def _optimise_one(item):
     name, text, passes = item
-    return optimise(text, passes, 'frag' if name.startswith('ps_') else 'vert', name[3:19])
+    stage = 'frag' if name.startswith('ps_') else 'vert'
+    bayer_hit = 1 if (stage == 'frag' and 'majin_foliage_alpha' in passes.split(',') and
+                      majin_foliage_alpha_rewrite(text)[1] > 0) else 0
+    return optimise(text, passes, stage, name[3:19]), bayer_hit
 
 
 def main():
@@ -4766,28 +4831,37 @@ def main():
     ap.add_argument('--in', dest='src')
     ap.add_argument('--out')
     ap.add_argument('--passes', default=DEFAULT)
+    ap.add_argument('--majin-foliage-alpha', choices=MAJIN_FOLIAGE_ALPHA_MODES,
+                    default=os.environ.get('MAJIN_FOLIAGE_ALPHA', 'solid'),
+                    help='Majin 4x4 Bayer foliage cutout mode (default: solid = 8.0 / alpha >= 0.50)')
     ap.add_argument('--list', action='store_true')
     ap.add_argument('--check', action='store_true',
                     help='compile each output with uam; a shader that fails keeps its text as it came in')
     ap.add_argument('--jobs', type=int, default=max(1, (os.cpu_count() or 4) - 2))
     a = ap.parse_args()
+    os.environ['MAJIN_FOLIAGE_ALPHA'] = a.majin_foliage_alpha
     if a.list:
         for name, fn in PASSES:
             print(f'{name}: {fn.__doc__.split(".")[0].strip()}')
         return 0
     os.makedirs(a.out, exist_ok=True)
+    foliage_active = 'majin_foliage_alpha' in a.passes.split(',') and a.majin_foliage_alpha != 'original'
     if PROCESSES and not a.check and a.jobs > 1:  # dmc_devil-nx
         import concurrent.futures
         names = [n for n in sorted(os.listdir(a.src)) if re.fullmatch(r'(vs|ps)_[0-9A-F]{16}\.glsl', n)]
         with concurrent.futures.ProcessPoolExecutor(max_workers=a.jobs) as ex:
-            done = sum(ex.map(_opt_file, ((a.src, a.out, n, a.passes) for n in names), chunksize=64))
+            results = list(ex.map(_opt_file, ((a.src, a.out, n, a.passes) for n in names), chunksize=64))
+        done = sum(r[0] for r in results)
+        bayer_hits = sum(r[1] for r in results)
         if done != len(names):
             print(f'deko3d_glsl_opt: {done} of {len(names)} shaders written')
             return 1
-        print(f'deko3d_glsl_opt: {len(names)} shaders, passes {a.passes} -> {a.out}')
+        note = f' (majin_foliage_alpha={a.majin_foliage_alpha}: {bayer_hits} shaders)' if foliage_active else ''
+        print(f'deko3d_glsl_opt: {len(names)} shaders, passes {a.passes} -> {a.out}{note}')
         return 0
     sources = {}
     texts = {}
+    bayer_hits = 0
     for name in sorted(os.listdir(a.src)):
         if not re.fullmatch(r'(vs|ps)_[0-9A-F]{16}\.glsl', name):
             continue
@@ -4798,11 +4872,13 @@ def main():
     if PROCESSES and a.jobs > 1:
         import concurrent.futures
         with concurrent.futures.ProcessPoolExecutor(a.jobs) as ex:
-            for name, text in zip(names, ex.map(_optimise_one, [(n, sources[n], a.passes) for n in names], chunksize=16)):
+            for name, (text, hit) in zip(names, ex.map(_optimise_one, [(n, sources[n], a.passes) for n in names], chunksize=16)):
                 texts[name] = text
+                bayer_hits += hit
     else:
         for name in names:
-            texts[name] = _optimise_one((name, sources[name], a.passes))
+            texts[name], hit = _optimise_one((name, sources[name], a.passes))
+            bayer_hits += hit
     failed = []
     if a.check:
         import concurrent.futures
@@ -4816,7 +4892,8 @@ def main():
     for name, out in texts.items():
         with open(os.path.join(a.out, name), 'w', encoding='utf-8', newline='\n') as f:
             f.write(out)
-    print(f'deko3d_glsl_opt: {len(texts)} shaders, passes {a.passes} -> {a.out}' +
+    note = f' (majin_foliage_alpha={a.majin_foliage_alpha}: {bayer_hits} shaders)' if foliage_active else ''
+    print(f'deko3d_glsl_opt: {len(texts)} shaders, passes {a.passes} -> {a.out}{note}' +
           (f' ({len(failed)} kept as they were: uam failed)' if a.check else ''))
     return 1 if failed else 0
 

@@ -236,3 +236,31 @@ None of the 29 `ReIGlue` / PC visual patches from `majistic-recomp` are ported. 
   * **30 FPS lock rate:** **`64/74` windows (`86.5%`) `>= 29.0 fps`**, **`68/74` (`91.9%`) `>= 28.0 fps`**, **`0/74` windows `< 25.0 fps`**.
   * **Render thread & GPU:** `RT 4.4–10.5 ms/frame` (`100.0%` fast draws), `GPU 18.5–26.3 ms/frame` (`0.0 ms` fence waits), `0` errors, `4` initial background `uam` compiles.
   * **Remaining combat bottleneck (`25.26–27.69 fps` in `6/74` heavy battle windows):** XMA audio kicks spike 2.2x–10x during multi-enemy combat (`49,259–54,025` kicks / 10 s vs `4.5k–22.6k` exploration), triggering `1,137–3,753` kick-thread fallbacks and `279–327 ms` lock waits alongside `700–770` draws/frame — prime target for Stage 8 audio/XMA optimization (Opus stand-ins or `system_core_duty_cap_pct` tuning) and polish.
+
+---
+
+## 10. Issue #1 — Switch Foliage Alpha Cutout (`4x4` Bayer Anti-Hole Pass, Option A)
+
+* **Goal:** Eliminate 4×4 screen-door dithering ("holes") on foliage, bushes, grass, and vegetation shadows on Nintendo Switch (especially at `960×540` handheld) at zero runtime CPU/GPU overhead.
+* **Implementation (`tools/deko3d_glsl_opt.py`, `pass_majin_foliage_alpha`):**
+  * Added static GLSL optimization pass `majin_foliage_alpha` (registered in `PASSES` right before `sel`, pixel shaders only, CLI `--majin-foliage-alpha=solid|smooth|lush|original`, default **`solid`** = `8.0` / uniform `alpha >= 0.50`, matching Windows default and `reNut`'s single-sample A2M `0.50` threshold).
+  * Matches only pixel shaders containing `discard;`, a 4×4 Bayer row-select vector (`vec4(8.0, 12.0, 9.0, 5.0)`, `vec4(16.0, 4.0, 1.0, 13.0)`, `vec4(14.0, 2.0, 3.0, 15.0)`), and the 3-level scalar Bayer ternary subtracted from the alpha term (`if (0.0 > (alpha_x16 - bayer)) discard;` and `ps_DBF0EF3F288A42BA`'s kill-flag expression).
+  * Added unit test `tools/tests/majin_foliage_alpha_check.py` (`0 failures`, verifies all 4 modes, non-Bayer isolation, and exact 11/736 game shader match).
+* **Shader & `uam` Verification (`tools/deko3d_glsl_opt.py --check` + `tools/deko3d_shader_stats.py`):**
+  * **Exact match:** **`11/454`** pixel shaders transformed (`ps_1BCDFBCA37D7AE71`, `ps_35F00BC8C9A46795`, `ps_38AAD5D7F99FF12A`, `ps_49DA03150F773B8F`, `ps_516FC47D3FEA76AE`, `ps_8CB227A168BDEF26`, `ps_93C633F5C5C8578D`, `ps_D8140E0B2E55E550`, `ps_DBF0EF3F288A42BA`, `ps_E4A728563C366BB8`, `ps_F3FC031EAEC1A202`); **`0/725`** other shaders altered byte-for-byte; **`0`** `uam` compile failures across all `736` shaders.
+  * **Maxwell GPU instruction/register savings (`uam` DCE of the Bayer 4×4 ALU tree):**
+    * Total across the 11 shaders: **`3,499` -> `2,869` instructions (`-630` instructions, `-18.01%`)**, **`-50` to `-66` instructions per shader**.
+    * GPR drops: `ps_93C633F5C5C8578D` (`20 -> 14`, `-6` GPRs), `ps_DBF0EF3F288A42BA` (`31 -> 29`, `-2` GPRs).
+    * Standalone DKSH size across the 11 shaders: **`43,264` -> `36,608` bytes (`-6,656` B)**.
+* **Rebuilt Packages, DKSH Cache & Switch PGO+LTO NRO:**
+  * GLSL packages: `app/out/renut_switch/deko3d_glsl.bin` and `app/out/renut_switch_release/sd/deko3d_glsl.bin` (`2,649 KB`, `736` shaders).
+  * Precompiled DKSH cache: `out/deko3d_shaders/deko3d_shaders.bin` rebuilt via `tools/deko3d_variant_cache.py` (initially `3,642` variants, then merged with Switch `pipeline_list.bin` + `renut_018.log` -> **`4,460` variants, `33,032 KB`, `0` failed**, `0` stages without GLSL; `3,806` keys verified in `deko3d_variants_prepare.txt`).
+  * Switch NRO (`app/out/switch-pgo-use/renut.nro`, **`79.6 MB`**, MD5 `dd5a286a10984ca1e3d2041eb8489b17`): rebuilt only `deko3d_glsl_switch.cpp.obj` + `build_stamp.cpp.obj` + LTO link (`0` PPC files recompiled, `pgo-inplace/` 100% valid, `0` PGO mismatches).
+  * Packaged for SD testing at `out/switch_packages/2026-12-03_1504_foliage_alpha_solid/COPY_TO_SD_switch_majistic-nx/`.
+* **Real-Hardware Verification (`renut_018.log` + `rex_profile.log`, `37` 10-second windows, stock clocks `1020 MHz` CPU / `460.8 MHz` handheld GPU, `540p`, 4 cores `0xF`):**
+  * **Visual quality:** Confirmed significant visual improvement on foliage, bushes, grass, and vegetation shadows with zero 4×4 screen-door holes and zero alpha-sorting regressions.
+  * **GPU & Render Thread performance (improved vs. Stage 7 `renut_017.log`):**
+    * Mean GPU time: **`20.3 ms` -> `18.3 ms`** (`-2.0 ms`); peak GPU time: **`26.7 ms` -> `23.9 ms`** (`-2.8 ms`), maintaining `9.4–20.0 ms` of GPU headroom under the `33.33 ms` budget in all 37 windows.
+    * Mean render thread CPU: **`7.1 ms` -> `6.7 ms`**; `0` errors, `0` criticals.
+  * **CPU note:** Transient `23.8–25.9 fps` dips during first-time traversal of a new area were traced to `160` runtime `uam` compiles (`62/64` non-Bayer shaders, `uam compile` `66.7–88.8%` CPU — now merged into `deko3d_shaders.bin` above) plus `[HX] Main Thread` (`79.2–85.8%`) and XMA audio bursts (`53k–63k` kicks/10 s) in heavy combat/areas (Stage 8 target).
+  * *(Stage 8.4 reminder: mirror `pass_majin_foliage_alpha` into the clean-room web installer so user-generated `deko3d_glsl.bin` matches byte-for-byte.)*

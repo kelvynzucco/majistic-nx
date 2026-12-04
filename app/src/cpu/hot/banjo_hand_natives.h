@@ -39,6 +39,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include <rex/latched_switch.h>
 #include <rex/ppc/context.h>
 
 #if defined(__aarch64__)
@@ -2862,5 +2863,166 @@ template <class S>
 }
 
 }  // namespace n_82265C08
+
+// majistic-nx (2026-12-03): sub_8291D918 — 4-tap VMX IIR audio filter (15.55% of XT@82901548 audio thread, 227 console
+// samples, 125 PPC insns, leaf). Processes r7 samples x r6 interleaved big-endian float channels from r5 -> r4 using
+// feedback coeffs v62 = [r3+16] and feedforward coeffs v63 = [r3+32] and per-channel history [state + 32*c] (x_hist at
+// +0, y_hist at +16, state = *(u32*)(r3+48)).
+// Original spills v60 to r1-128 and reloads lane 0 via lfs on every sample plus emulated lvlx128/vperm128; here each
+// channel's x_hist and y_hist stay in NEON/SIMD registers across all r7 samples and use the exact pairwise dot-product
+// order ((p0+p1)+(p2+p3)) with flush-to-zero enabled (bit-identical to rex_dp_ps_ / simde_mm_dp_ps).
+// Declined: r7 == 0, r6 outside [1, 8], unaligned self/state/sp, non-straight ranges, or partial overlap (dst == src
+// in-place is supported and identical).
+namespace n_8291D918 {
+
+[[gnu::always_inline]] inline void StoreU64BE(uint8_t* p, uint64_t v) {
+  v = __builtin_bswap64(v);
+  std::memcpy(p, &v, 8);
+}
+
+template <class S>
+[[gnu::always_inline]] inline bool Native(PPCContext& __restrict ctx, uint8_t* base, [[maybe_unused]] S& s) {
+  if (!On(kAudioFilter)) [[unlikely]] return false;
+  const uint32_t self = ctx.r3.u32;
+  const uint32_t dst = ctx.r4.u32;
+  const uint32_t src = ctx.r5.u32;
+  const int32_t nch_s = ctx.r6.s32;
+  const uint32_t nsamp = ctx.r7.u32;
+  const uint32_t sp = ctx.r1.u32;
+  if (nsamp == 0 || nsamp > 65536u || nch_s <= 0 || nch_s > 8) [[unlikely]] return false;
+  const uint32_t nch = uint32_t(nch_s);
+  if (((self | sp) & 15u) != 0 || sp < 0x1000u || !detail::Straight(self, 64u) ||
+      !detail::Straight(sp - 128u, 128u)) [[unlikely]]
+    return false;
+  const uint32_t state = audio_filter::Load32(base, self + 48u);
+  if ((state & 15u) != 0) [[unlikely]] return false;
+  const uint32_t state_bytes = 32u * nch;
+  const uint32_t total_bytes = 4u * nch * nsamp;
+  if (!detail::Straight(state, state_bytes) || !detail::Straight(src, total_bytes) ||
+      !detail::Straight(dst, total_bytes)) [[unlikely]]
+    return false;
+  const uint32_t stk = sp - 128u;
+  if (audio_filter::Overlap(dst, total_bytes, self, 64u) ||
+      audio_filter::Overlap(dst, total_bytes, state, state_bytes) ||
+      audio_filter::Overlap(dst, total_bytes, stk, 128u) ||
+      audio_filter::Overlap(state, state_bytes, self, 64u) ||
+      audio_filter::Overlap(state, state_bytes, src, total_bytes) ||
+      audio_filter::Overlap(state, state_bytes, stk, 128u) ||
+      audio_filter::Overlap(stk, 128u, self, 64u) ||
+      audio_filter::Overlap(stk, 128u, src, total_bytes) ||
+      (dst != src && audio_filter::Overlap(dst, total_bytes, src, total_bytes))) [[unlikely]]
+    return false;
+
+  s.Hand(kAudioFilter, nch * nsamp);
+
+  // Under Register Diet (non_volatile_as_local = true, elide_lr_stores = true), __savegprlr_19 / __restgprlr_19 are
+  // elided in sub_8291D918, so only dst, state, and the 16-byte v60 spill at sp - 128 are written to guest memory.
+  if (!s.Note(dst, total_bytes) || !s.Note(state, state_bytes) || !s.Note(stk, 16u)) [[unlikely]] return true;
+  ::banjo::hot::Card(base, dst, total_bytes);
+  ::banjo::hot::Card(base, state, state_bytes);
+
+  ctx.fpscr.enableFlushMode();
+
+  const uint8_t* const sp_in = ::banjo::hot::Raw(base, src);
+  uint8_t* const sp_out = ::banjo::hot::Raw(base, dst);
+  uint8_t* const st_ptr = ::banjo::hot::Raw(base, state);
+
+#if defined(__aarch64__)
+  // ReXGlue reversed lane order (REX_BSWAP128): guest big-endian [W0, W1, W2, W3] -> host lanes [W3, W2, W1, W0].
+  auto ld_vec = [](const uint8_t* p) -> float32x4_t {
+    const uint8x16_t raw = vld1q_u8(p);
+    return vreinterpretq_f32_u8(vrev64q_u8(vextq_u8(raw, raw, 8)));
+  };
+  auto st_vec = [](uint8_t* p, float32x4_t v) {
+    uint8x16_t b = vrev64q_u8(vreinterpretq_u8_f32(v));
+    vst1q_u8(p, vextq_u8(b, b, 8));
+  };
+  auto dot4 = [](float32x4_t u, float32x4_t v) -> float32x4_t {
+    float32x4_t p = vmulq_f32(u, v);
+    p = vpaddq_f32(p, p);
+    return vpaddq_f32(p, p);
+  };
+
+  const float32x4_t ca = ld_vec(::banjo::hot::Raw(base, self + 16u));
+  const float32x4_t cb = ld_vec(::banjo::hot::Raw(base, self + 32u));
+  float32x4_t xh[8], yh[8];
+  for (uint32_t c = 0; c < nch; ++c) {
+    xh[c] = ld_vec(st_ptr + 32u * c);
+    yh[c] = ld_vec(st_ptr + 32u * c + 16u);
+  }
+  float32x4_t last_y = vdupq_n_f32(0.0f);
+  const uint8_t* pin = sp_in;
+  uint8_t* pout = sp_out;
+  for (uint32_t t = 0; t < nsamp; ++t) {
+    for (uint32_t c = 0; c < nch; ++c, pin += 4, pout += 4) {
+      const float x_in = audio_filter::LoadF(pin);
+      const float32x4_t xn = vextq_f32(vdupq_n_f32(x_in), xh[c], 3);
+      const float32x4_t yv = vaddq_f32(dot4(yh[c], ca), dot4(xn, cb));
+      xh[c] = xn;
+      yh[c] = vextq_f32(yv, yh[c], 3);
+      last_y = yv;
+      uint32_t bits;
+      const float y_s = vgetq_lane_f32(yv, 0);
+      std::memcpy(&bits, &y_s, 4);
+      audio_filter::Store32(pout, rex::ppc::QuietSingleBits(bits));
+    }
+  }
+  for (uint32_t c = 0; c < nch; ++c) {
+    st_vec(st_ptr + 32u * c, xh[c]);
+    st_vec(st_ptr + 32u * c + 16u, yh[c]);
+  }
+  st_vec(::banjo::hot::Raw(base, stk), last_y);
+#else
+  auto ld_vec = [](const uint8_t* p) -> simde__m128 {
+    simde__m128i raw = simde_mm_loadu_si128(reinterpret_cast<const simde__m128i*>(p));
+    simde__m128i rev = simde_mm_shuffle_epi8(
+        raw, simde_mm_set_epi8(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15));
+    return simde_mm_castsi128_ps(rev);
+  };
+  auto st_vec = [](uint8_t* p, simde__m128 v) {
+    simde__m128i rev = simde_mm_shuffle_epi8(
+        simde_mm_castps_si128(v), simde_mm_set_epi8(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15));
+    simde_mm_storeu_si128(reinterpret_cast<simde__m128i*>(p), rev);
+  };
+
+  const simde__m128 ca = ld_vec(::banjo::hot::Raw(base, self + 16u));
+  const simde__m128 cb = ld_vec(::banjo::hot::Raw(base, self + 32u));
+  simde__m128 xh[8], yh[8];
+  for (uint32_t c = 0; c < nch; ++c) {
+    xh[c] = ld_vec(st_ptr + 32u * c);
+    yh[c] = ld_vec(st_ptr + 32u * c + 16u);
+  }
+  simde__m128 last_y = simde_mm_setzero_ps();
+  const uint8_t* pin = sp_in;
+  uint8_t* pout = sp_out;
+  for (uint32_t t = 0; t < nsamp; ++t) {
+    for (uint32_t c = 0; c < nch; ++c, pin += 4, pout += 4) {
+      const float x_in = audio_filter::LoadF(pin);
+      const simde__m128 shifted_x = simde_mm_castsi128_ps(simde_mm_shuffle_epi32(simde_mm_castps_si128(xh[c]), 0x93));
+      const simde__m128 xn = simde_mm_blend_ps(shifted_x, simde_mm_set1_ps(x_in), 1);
+      const simde__m128 dy = simde_mm_dp_ps(yh[c], ca, 0xFF);
+      const simde__m128 dx = simde_mm_dp_ps(xn, cb, 0xFF);
+      const simde__m128 yv = simde_mm_add_ps(dy, dx);
+      const simde__m128 shifted_y = simde_mm_castsi128_ps(simde_mm_shuffle_epi32(simde_mm_castps_si128(yh[c]), 0x93));
+      xh[c] = xn;
+      yh[c] = simde_mm_blend_ps(shifted_y, yv, 1);
+      last_y = yv;
+      alignas(16) float tmp[4];
+      simde_mm_store_ps(tmp, yv);
+      uint32_t bits;
+      std::memcpy(&bits, &tmp[0], 4);
+      audio_filter::Store32(pout, rex::ppc::QuietSingleBits(bits));
+    }
+  }
+  for (uint32_t c = 0; c < nch; ++c) {
+    st_vec(st_ptr + 32u * c, xh[c]);
+    st_vec(st_ptr + 32u * c + 16u, yh[c]);
+  }
+  st_vec(::banjo::hot::Raw(base, stk), last_y);
+#endif
+  return true;
+}
+
+}  // namespace n_8291D918
 
 }  // namespace banjo::hand

@@ -140,6 +140,10 @@ option(BLUR_NEAR_EXACT "blur-nx's near-exact compile-time switches (Majin Stage 
 set(BLUR_NX_ONLY "" CACHE STRING "With BLUR_NEAR_EXACT: only these switches (a ;-list, for a bisect; empty: all)")
 set(BLUR_NX_SKIP "${_majin_nx_skip_default}" CACHE STRING "With BLUR_NEAR_EXACT: every switch but these (a ;-list)")
 set(_blur_nx_switches REX_NX_SNAN_PASS REX_NX_DIV_NO_CHECK REX_NX_FCMP_NO_UN REX_NX_XER_SO_ZERO REX_NX_NO_TRAPS)
+if(REXGLUE_PLATFORM_SWITCH)
+    # Majin Stage 6 census: REX_NX_VMINMAX_FAST (#42) passed with 0 differing lanes of 159,744.
+    list(APPEND _blur_nx_switches REX_NX_VMINMAX_FAST)
+endif()
 if(BLUR_NEAR_EXACT AND NOT BLUR_NX_ONLY STREQUAL "")
     list(APPEND _blur_nx_switches REX_NX_FCTI_NO_NAN REX_NX_VMINMAX_FAST)
 endif()
@@ -179,6 +183,7 @@ if(TARGET renut_codegen)
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
     add_custom_command(OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/generated/codegen.build.stamp" APPEND
         COMMAND "${CMAKE_COMMAND}" -E env "REXSDK_DIR=${REXSDK_DIR}"
+                "BLUR_NX_R1_ASSUME=1" "BLUR_LOCALIZE_ABI_TRUST=1" "SSASR_CALL_RELOADS=1"
                 "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../tools/post_codegen.py")
 endif()
 # The codegen flavour (written by tools/post_codegen.py) names the build in the "[enhancements]" log line.
@@ -382,7 +387,12 @@ endforeach()
 # compute a denormal operand in the wrong mode. It bought sa2-nx at most 0.5 % of one file. Not exact, so off;
 # -DBANJO_GENERATED_NO_TRAPPING_MATH=ON puts it back for a measurement.
 option(BANJO_GENERATED_MATH_FLAGS "-fno-math-errno on the generated game code" ON)
-option(BANJO_GENERATED_NO_TRAPPING_MATH "-fno-trapping-math on the generated game code (not exact, see the comment)" OFF)
+if(REXGLUE_PLATFORM_SWITCH)
+    set(_majin_no_trapping_default ON)
+else()
+    set(_majin_no_trapping_default OFF)
+endif()
+option(BANJO_GENERATED_NO_TRAPPING_MATH "-fno-trapping-math on the generated game code (Majin Switch: ON with BLUR_FPCR_ONE_MODE + fp_env_files)" ${_majin_no_trapping_default})
 if(BANJO_GENERATED_MATH_FLAGS AND TARGET renut_recomp AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(renut_recomp PRIVATE -fno-math-errno)
     foreach(_renut_module ${_renut_module_targets})  # dmc_devil-nx (DMC_MODULE_TARGET_FLAGS)
@@ -535,8 +545,15 @@ else()
 endif()
 # ssasr-nx (2026-11-26, the non-exact batch and batch 4; renut-ultimate: every one OFF): its non-exact switches
 # and census builds (docs/off-by-default.md section 13; each needs its census on the port's own race first).
-option(SSASR_RELAXED_FLOATS "Float results may differ in their last bits (the picture can change; OFF by default)" OFF)
-option(SSASR_NON_EXACT "Non-exact changes that leave float results alone in practice (OFF by default)" OFF)
+if(REXGLUE_PLATFORM_SWITCH)
+    set(_majin_ssasr_relaxed_default ON)
+    set(_majin_ssasr_non_exact_default ON)
+else()
+    set(_majin_ssasr_relaxed_default OFF)
+    set(_majin_ssasr_non_exact_default OFF)
+endif()
+option(SSASR_RELAXED_FLOATS "Float results may differ in their last bits (Majin Switch: ON; Stage 6 census: 0 >1-ULP, 0 NaN/Inf in 473.1M ops)" ${_majin_ssasr_relaxed_default})
+option(SSASR_NON_EXACT "Non-exact changes that leave float results alone in practice (Majin Switch: ON, verified by find_self_loops.py)" ${_majin_ssasr_non_exact_default})
 if(SSASR_RELAXED_FLOATS)
     add_compile_definitions(REX_SSASR_SINGLE_LOOSE REX_VMX_ESTIMATE_ONE_STEP)
     if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
@@ -590,7 +607,12 @@ endif()
 # ssasr-nx (2026-11-26, batch 4 #41; the user: "Do all 50 in current batch please"): no in-run A/B in this build
 # (renut_engine/gpu/ssasr_no_ab.h): the A/B word a constant 0, so every test of it folds away. Exact (the same as a run
 # with banjo_renut_ab off); banjo_renut_ab does nothing in such a build. OFF by default (the A/B stays a tool).
-option(SSASR_NO_AB "No in-run A/B: its tests compiled out (a performance build)" OFF)
+if(REXGLUE_PLATFORM_SWITCH)
+    set(_majin_ssasr_no_ab_default ON)
+else()
+    set(_majin_ssasr_no_ab_default OFF)
+endif()
+option(SSASR_NO_AB "No in-run A/B: its tests compiled out (Majin Switch: ON)" ${_majin_ssasr_no_ab_default})
 if(SSASR_NO_AB)
     add_compile_definitions(SSASR_NO_AB)
     message(STATUS "ssasr: SSASR_NO_AB ON (no in-run A/B)")

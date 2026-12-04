@@ -3,3 +3,5 @@
 827DBB90 id=82C116F0
 # sub_827DBC30: XDK C runtime memcpy (290 insns, exact match for n_82C111C0; 68 samples: [HX] Main 0.95%, #AA2 1.23%, #989 2.38%, XT@82901548 0.89%).
 827DBC30 id=82C111C0 exact=r3
+# sub_8291D918: 4-tap VMX IIR audio filter (125 insns, leaf; 227 samples = 15.55% of XT@82901548 audio thread).
+8291D918 id=8291D918

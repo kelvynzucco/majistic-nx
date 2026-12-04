@@ -1,0 +1,34 @@
+# majistic-nx: functions whose loops keep the plain REX_LOOP_BARRIER() under SSASR_NON_EXACT / REX_SSASR_LOOSE_BARRIERS.
+# Identified by tools/find_self_loops.py on app/out/switch-pgo-use/renut (17 recompiled functions with hoisted `b .`).
+8257C868
+82581550
+825F3C10
+827E5898
+8280A628
+828182F8
+82819468
+82823870
+82825FC8
+8282C7E0
+8282CAB8
+8282CEA0
+828F5D38
+8290C240
+82911EB8
+82912190
+82912578
+# Register-Diet + SSASR_RELAXED_FLOATS build (find_self_loops.py on app/out/switch-pgo-gen/renut, 14 functions):
+8242FC50
+827D1998
+8280B668
+8280C608
+82823E90
+828279D0
+8282BDC8
+8282C2C8
+828F7AC8
+828F8888
+8290C838
+829114A0
+829119A0
+8294B728
