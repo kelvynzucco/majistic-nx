@@ -232,6 +232,7 @@ set(RENUT_SOURCES
     src/main.cpp
     src/build_stamp.cpp  # port 193: the build stamp, the first line of every log (cmake/build_stamp.cmake)
     src/majin_keys.cpp
+    src/majin/majin_camera_fov.cpp
     src/majin/majin_draw_distance.cpp
     src/majin/majin_post_effects.cpp
     src/majin/majin_timing.cpp

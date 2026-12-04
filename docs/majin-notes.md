@@ -264,3 +264,24 @@ None of the 29 `ReIGlue` / PC visual patches from `majistic-recomp` are ported. 
     * Mean render thread CPU: **`7.1 ms` -> `6.7 ms`**; `0` errors, `0` criticals.
   * **CPU note:** Transient `23.8–25.9 fps` dips during first-time traversal of a new area were traced to `160` runtime `uam` compiles (`62/64` non-Bayer shaders, `uam compile` `66.7–88.8%` CPU — now merged into `deko3d_shaders.bin` above) plus `[HX] Main Thread` (`79.2–85.8%`) and XMA audio bursts (`53k–63k` kicks/10 s) in heavy combat/areas (Stage 8 target).
   * *(Stage 8.4 reminder: mirror `pass_majin_foliage_alpha` into the clean-room web installer so user-generated `deko3d_glsl.bin` matches byte-for-byte.)*
+
+## Visual & GPU Optimization Pass (`2026-12-04`, `docs/VISUAL_AND_GPU_OPTIMIZATION_PLAN.md`)
+* **Implemented & Verified Features (all PAL `0.0.0.3`, hot-reloadable via `L+R+(-)` Settings menu):**
+  1. **Optimized Glare & Bloom (`app/src/majin/majin_post_effects.cpp`):** `majin_bloom` luminance scale (`0.0 / 0.5 / 0.8 / 1.0`, `0.8` Switch default) + `majin_bloom_stars` (`false` default, bypasses 12–18 StarStreak passes inside `sub_821A2C10` while keeping soft glare intact); `majin_tyndall = false`.
+  2. **Tepeu Ambient Dust & Smoke Control (`app/src/majin/majin_post_effects.cpp`):** `majin_tepeu_ambient_vfx = false` default via `REX_EXTERN(sub_8234ACF0)`, suppressing `chara_type == 2 && effect_id != 0 && effect_id != 551` (preserving Area 2 rain `effect_id == 551`).
+  3. **Instanced Ground Vegetation Density (`app/src/majin/majin_draw_distance.cpp`):** `majin_foliage_density` (`Off / 25% / 50% / 100%`, `0.0` Switch default) across 61 verified ground-foliage `ins*.pak` IDs with Fisher-Yates shuffle + strict preservation of tree canopies, trunks, `ins104`/`ins106`/`ins314`, architecture, and gimmicks (`-80` to `-130` draws/frame, `-3` to `-5 ms` GPU, eliminates ground grass pop-in).
+  4. **Final Composite Shader Mapping, Native `720p` HUD, Working SMAA & Tuned Handheld DRS (`app/majin_switch_defaults.toml`, `app/src/majin/majin_menu_rows.cpp`):**
+     * Mapped `banjo_renut_smaa_after_ps = "76E9325EF6938202"` (`KB_shader_KbProcedualCloud.bin` pass 1 / `filterKbPause` unconditional final `1280×720` restore immediately before Scaleform GFx HUD) and set `asura_renut_scale_without_composite_list = false`.
+     * Hid inert `msaa_level` row in `AppendMajinRows` (HexaEngine renders `1x` single-sampled).
+     * Tuned handheld DRS to 4 clean steps **`540p / 576p / 612p / 648p`** (`banjo_renut_dynamic_handheld_high = 648`, `banjo_renut_dynamic_up_s = 3.5`, `sasrt_dynamic_up_room_ms = 2.5`, `banjo_renut_dynamic_gpu_ms = 29.0`), eliminating `684p`/`720p` oscillation dips seen in `renut_029.log`.
+  5. **Camera FOV & Frustum/PSSM Shadow-Cascade Culling Sync (`app/src/majin/majin_camera_fov.cpp`, 22 hooks in `app/config/renut_hooks.toml`):**
+     * `majin_fov_scale` (`0.80x` Switch default, max `1.00x` original; hot-reloadable `Camera FOV` menu row) scales projection, `TaskCamera`/master frustum culling, and PSSM shadow cascade frustums (`sub_8218F0D0` / `sub_8218FE38`), keeping the enemy wake-cone (`sub_822A55F8`) at vanilla for gameplay safety.
+     * PC A/B (`p5_fov_100` vs `p5_fov_080`): `0` errors, `0` diffs across `>213M` self-checks, `-8.5%` draws/frame (`385.6 -> 352.8`) and `-9.0%` depth/shadow draws even in an enclosed corridor.
+  6. **Switch microSD I/O Cache Tuning (`app/majin_switch_defaults.toml`):**
+     * Lowered `masseffect_io_ranges_min_kb = 64` (Majin reads `.pak` chunks in `100 KB` blocks, which missed the `256 KB` default floor) and raised `filesystem_keep_open_max = 64`.
+* **Real-Hardware Verification (`renut_029.log` `31.5 min` & `renut_030.log` `14 min`, Stock Clocks `1020 MHz` CPU / `460.8 MHz` Handheld GPU, 4 Cores `0xF`):**
+  * **Final LTO+PGO NRO (`79,288,517` bytes, `0` PGO mismatches, `0` self-branches in recompiled functions) + `deko3d_shaders.bin` (`4,585` variants, `33,682 KB`, `0` failed):**
+    * **`uam 0 compiles` (`100.0%` DKSH cache hit rate across all 14 minutes of Run 30).**
+    * **Locked 30 FPS with full visual stack ON (DRS `540–648p` + SMAA + DoF + Bloom `0.8` + Native `720p` HUD + Foliage Off + Draw Distance `70%` + FOV `0.80x`):** mean GPU dropped **`28.02 -> 25.78 ms` (`-2.24 ms`)**, mean p99 GPU **`32.28 ms`**, sustained gameplay **`29.88 fps` overall (`29.95–30.02 fps` at `0.80x` FOV, median 1% low `26.76–28.61 fps`)**, `18,860/18,860` SMAA frames (`100%`), `0` smaller-depth draws, `0` errors.
+    * **DRS & Memory:** DRS transitions halved (`114 -> 54`), peak GPU region dropped **`-104 MB` (`838 -> 734 MB`, `~987 MB` free heap)**.
+    * **SD I/O Cache:** RAM range-cache hits jumped **`21×` (`16 -> 1,228` hits, `6.0 -> 125.5 MB` served from RAM)**, below-floor uncached reads dropped **`4,203 -> 9`**, slow SD rereads cut **`16 -> 5` (`-69%`)**, and keep-open handle reuses more than doubled (`37 -> 78`).

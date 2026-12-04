@@ -1,17 +1,21 @@
 # Majistic NX — Nintendo Switch player settings (written beside majistic-nx.nro if absent).
-# Target: stable 30 FPS at stock clocks (1020 MHz CPU, 460.8 MHz handheld GPU).
+# Target: stable 30 FPS at stock clocks (1020 MHz CPU, 460.8 MHz handheld GPU) with 540p-648p DRS, SMAA, DoF, and Bloom.
 
 frame_cap = "30"
 four_core_mode = true
-banjo_renut_render_height_handheld = 540
+banjo_renut_render_height_handheld = 648
 banjo_renut_render_height_docked = 720
-banjo_renut_dynamic_resolution_handheld = false
+banjo_renut_dynamic_resolution_handheld = true
 banjo_renut_dynamic_resolution_docked = false
-msaa_level = 1
-banjo_renut_smaa = false
-majin_dof = false
-majin_bloom = false
+banjo_renut_smaa = true
+majin_dof = true
+majin_bloom = 0.8
+majin_bloom_stars = false
+majin_tyndall = false
+majin_tepeu_ambient_vfx = false
+majin_foliage_density = 0.0
 majin_draw_distance_scale = 0.7
+majin_fov_scale = 0.8
 majin_skip_intro_logos = true
 banjo_late_input = true
 banjo_show_fps = true

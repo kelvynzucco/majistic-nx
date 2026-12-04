@@ -14,6 +14,14 @@ void Majin_FoliageCullOffFade(PPCRegister& ins_clip_vec,
                               PPCRegister& model,
                               PPCRegister& render_cfg);
 
+// Camera FOV & frustum/shadow-cascade culling sync (app/src/majin/majin_camera_fov.cpp)
+void Majin_FovFrustumA(PPCRegister& f);
+void Majin_FovFrustumB(PPCRegister& f);
+void Majin_FovFrustumRad(PPCRegister& f);
+void Majin_FovProjection(PPCRegister& f);
+void Majin_ClampTanHalfHfov(PPCRegister& f);
+void Majin_ActorConeCullThreshold(PPCRegister& f0);
+
 // SysKemumaki post-effect gates (app/src/majin/majin_post_effects.cpp)
 void Majin_DofEnabled(PPCRegister& r11);
 void Majin_BloomEnabled(PPCRegister& r11);

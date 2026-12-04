@@ -71,3 +71,142 @@ address = 0x821A0B64
 name = "Majin_PauseDistortionEnabled"
 registers = ["f0"]
 after_instruction = false
+
+# --- Camera FOV & Frustum/Shadow-Cascade Culling Sync (app/src/majin/majin_camera_fov.cpp) ---
+# Scaling camera VFOV (+0x268 = 616) for projection, scene/camera frustum culling, and PSSM shadow cascades.
+[[midasm_hook]]
+address = 0x829FC828
+name = "Majin_FovFrustumA"
+registers = ["f0"]
+after_instruction = true
+
+[[midasm_hook]]
+address = 0x829FC84C
+name = "Majin_FovFrustumB"
+registers = ["f12"]
+after_instruction = true
+
+[[midasm_hook]]
+address = 0x829FD518
+name = "Majin_FovProjection"
+registers = ["f13"]
+after_instruction = true
+
+[[midasm_hook]]
+address = 0x829FE37C
+name = "Majin_FovProjection"
+registers = ["f13"]
+after_instruction = true
+
+# Horizontal frustum culling VFOV sync (sub_822C93E0 & sub_829FE8D0: tan/cos of HFOV/2 & VFOV/2)
+[[midasm_hook]]
+address = 0x822C9448
+name = "Majin_FovFrustumA"
+registers = ["f0"]
+after_instruction = true
+
+[[midasm_hook]]
+address = 0x822C9478
+name = "Majin_FovFrustumA"
+registers = ["f10"]
+after_instruction = true
+
+[[midasm_hook]]
+address = 0x822C94A4
+name = "Majin_FovFrustumA"
+registers = ["f5"]
+after_instruction = true
+
+[[midasm_hook]]
+address = 0x822C94AC
+name = "Majin_ClampTanHalfHfov"
+registers = ["f3"]
+after_instruction = true
+
+[[midasm_hook]]
+address = 0x829FEB20
+name = "Majin_FovFrustumA"
+registers = ["f11"]
+after_instruction = true
+
+[[midasm_hook]]
+address = 0x829FEB50
+name = "Majin_FovFrustumA"
+registers = ["f7"]
+after_instruction = true
+
+[[midasm_hook]]
+address = 0x829FEB78
+name = "Majin_ClampTanHalfHfov"
+registers = ["f0"]
+after_instruction = true
+
+[[midasm_hook]]
+address = 0x829FEB84
+name = "Majin_FovFrustumA"
+registers = ["f2"]
+after_instruction = true
+
+# TaskCamera per-frame frustum trig cache (sub_829FE710: +628..+640 used by sphere & OBB culling)
+[[midasm_hook]]
+address = 0x829FE810
+name = "Majin_FovFrustumA"
+registers = ["f12"]
+after_instruction = true
+
+[[midasm_hook]]
+address = 0x829FE834
+name = "Majin_FovFrustumA"
+registers = ["f8"]
+after_instruction = true
+
+[[midasm_hook]]
+address = 0x829FE860
+name = "Majin_FovFrustumA"
+registers = ["f3"]
+after_instruction = true
+
+[[midasm_hook]]
+address = 0x829FE868
+name = "Majin_ClampTanHalfHfov"
+registers = ["f1"]
+after_instruction = true
+
+# Shadow cascade (PSSM/CSM) frustum corner builders (sub_8218F0D0 & sub_8218FE38)
+[[midasm_hook]]
+address = 0x8218F708
+name = "Majin_FovFrustumA"
+registers = ["f30"]
+after_instruction = true
+
+[[midasm_hook]]
+address = 0x8219045C
+name = "Majin_FovFrustumA"
+registers = ["f29"]
+after_instruction = true
+
+# Master scene frustum culling FOV (radians) & tan clamp (sub_829E1628)
+[[midasm_hook]]
+address = 0x829E1664
+name = "Majin_FovFrustumRad"
+registers = ["f12"]
+after_instruction = true
+
+[[midasm_hook]]
+address = 0x829E1684
+name = "Majin_FovFrustumRad"
+registers = ["f9"]
+after_instruction = true
+
+[[midasm_hook]]
+address = 0x829E168C
+name = "Majin_ClampTanHalfHfov"
+registers = ["f8"]
+after_instruction = true
+
+# Actor & Gimmick update directional cone threshold (sub_822A55F8; no-op for <= 1.0x)
+[[midasm_hook]]
+address = 0x822A5714
+name = "Majin_ActorConeCullThreshold"
+registers = ["f0"]
+after_instruction = true

@@ -1,6 +1,6 @@
 # majistic-nx: fixed Nintendo Switch defaults compiled into the NRO (applied before majin.toml).
-# Stage 5 configuration: deko3d only, locked 30 FPS at stock clocks, 540p handheld / 720p docked,
-# DoF & Glare/Bloom off by default, lean draw distance scaling, safe Switch memory budgets.
+# Phase 5 configuration: deko3d only, locked 30 FPS at stock clocks, handheld DRS 540p-648p + SMAA + native 720p HUD,
+# DoF + optimized Bloom (0.8, no stars), Foliage Off, 70% Draw Distance, 0.80x FOV/frustum sync, tuned SD I/O cache.
 
 banjo_renderer = "renut"
 banjo_renut_shader_get_function = true
@@ -37,35 +37,49 @@ ssasr_submit_worker = true
 ssasr_submit_worker_core = 3
 dishonored_renut_lockfree_queue = true
 
-# Display & rendering (Stage 5.3): 540p handheld / 720p docked, display-paced 30 FPS (swap interval 2), MSAA/SMAA off.
-# asura_renut_scale_without_composite_list enables internal resolution scaling without a composite PS hash list.
+# Display & rendering (Phase 4-5): Handheld DRS 540p-648p (4 steps: 540/576/612/648) with native 720p HUD & SMAA.
+# 76E9325EF6938202 is SysKemumaki's final 1280x720 colour-target restore (KbProcedualCloud pass 1 / filterKbPause)
+# executed unconditionally after all 3D post-processing (Tone, DoF, Bloom, Tyndall) and immediately before Scaleform GFx HUD.
+# Run 29 tuning: capping handheld DRS at 648p + 3.5 s / 2.5 ms step-up hysteresis eliminates 684p/post-load oscillation drops.
 renut_resolution = "720p"
-asura_renut_scale_without_composite_list = true
-banjo_renut_render_height_handheld = 540
+asura_renut_scale_without_composite_list = false
+banjo_renut_render_height_handheld = 648
 banjo_renut_render_height_docked = 720
 banjo_renut_display_height_docked = 720
 banjo_deko3d_swap_interval = 2
 banjo_renut_dynamic_resolution = false
-banjo_renut_dynamic_resolution_handheld = false
+banjo_renut_dynamic_resolution_handheld = true
 banjo_renut_dynamic_resolution_docked = false
 banjo_renut_dynamic_handheld_low = 540
-banjo_renut_dynamic_handheld_high = 720
+banjo_renut_dynamic_handheld_high = 648
 banjo_renut_dynamic_docked_low = 540
 banjo_renut_dynamic_docked_high = 720
-banjo_renut_dynamic_gpu_ms = 29.5
+banjo_renut_dynamic_gpu_ms = 29.0
+banjo_renut_dynamic_up_s = 3.5
+sasrt_dynamic_up_room_ms = 2.5
 msaa_level = 1
-banjo_renut_smaa = false
-banjo_renut_smaa_after_ps = ""
+banjo_renut_smaa = true
+banjo_renut_smaa_after_ps = "76E9325EF6938202"
 
-# Majin Stage 5.2 stock-clock GPU/CPU relief defaults (all hot-reloadable in the L+R+MINUS menu except skip/language).
-majin_dof = false
-majin_bloom = false
-majin_tyndall = true
+# Majin Phase 1-5 visual & GPU optimization defaults (stock clocks: 1020 MHz CPU / 460.8 MHz handheld GPU).
+majin_dof = true
+majin_bloom = 0.8
+majin_bloom_stars = false
+majin_tyndall = false
+majin_tepeu_ambient_vfx = false
 majin_pause_distortion = true
+majin_foliage_density = 0.0
 majin_draw_distance_scale = 0.7
+majin_fov_scale = 0.8
 majin_skip_intro_logos = true
 majin_text_language = "auto"
 majin_audio_language = "auto"
+
+# Switch microSD I/O cache tuning (Run 29 finding):
+# Majin streams .pak archives in 100 KB (102,400 B) chunks, which missed the 256 KB range-cache floor (4,203 uncached reads / 51.4 MB rereads).
+# Lowering the floor to 64 KB (within the existing 64 MB cap) and raising keep-open to 64 serves chunk rereads and zone re-opens from RAM.
+masseffect_io_ranges_min_kb = 64
+filesystem_keep_open_max = 64
 
 # Switch memory governor & GPU/CPU caps (prevents OOM across zone transitions).
 banjo_renut_memory_policy = true
