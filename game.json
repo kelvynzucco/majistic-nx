@@ -3,6 +3,8 @@
   "package": "majistic-nx",
   "nro": "majistic-nx.nro",
   "shaders": true,
+  "vfs_pack": true,
+  "vfs_index": false,
   "asis": [
     ".*"
   ],

@@ -1,11 +1,11 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "builds": [
     {
       "edition": "European / PAL 0.0.0.3",
       "xex_sha256": "660cae389f0a45100739f935472437d282b2568fcfc2c60fc5a9b2b7b48ce1ec",
       "nro": "majistic-nx.nro",
-      "nro_sha256": "cb3a90b6ee181a42cd21b9d7ca0baca039d9461176e78323a309387b26200a6a",
+      "nro_sha256": "961cfcb27d191d3c8e4387dd68eae81629726a4b693ede21f6668c8a4c4797e6",
       "game_files": {
         "default.xex": 12234752,
         "finalizedXBox360/KB/demo/package/demo10000.pak": 1038772,

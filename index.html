@@ -121,7 +121,8 @@
       <span id="leave-out-text">Leave out the files this port never uses (recommended).</span></label>
     <button id="create" class="primary" disabled>Create the zip</button>
     <p class="note">The shaders are extracted and compiled from your own game files across all of this computer's CPU
-      cores, and the Switch package streams directly to your downloads as a zip file.</p>
+      cores, and all 11,309 game assets are packed into a single contiguous <code>game_root.vfs</code> container
+      (6 files total in the package, for fast ~1-minute USB/SD copying) streamed directly to your downloads as a zip file.</p>
     <progress id="bar" max="1" value="0" hidden></progress>
     <div id="log" role="log" aria-live="polite"></div>
   </section>
@@ -131,9 +132,9 @@
       <li><strong>Updating an older version?</strong> Back up <code>switch/<span data-game="package"></span>/renut/</code>
         (your saves and achievements) and <code>majin.toml</code> (your settings) first — <strong>do not delete the
         entire <code>switch/<span data-game="package"></span>/</code> folder</strong> without backing up
-        <code>renut/</code>. You can safely extract the new zip over the existing folder (it does not include
-        <code>renut/</code> or <code>majin.toml</code>), or delete everything except <code>renut/</code> and
-        <code>majin.toml</code> before extracting.</li>
+        <code>renut/</code>. If upgrading from an older loose-files install, you can delete the old
+        <code>game_root/finalizedXBox360/</code> folder (keeping <code>renut/</code> and <code>majin.toml</code>) to
+        reclaim 2.3 GB on your SD card, then extract the new zip.</li>
       <li>Extract the zip to the root of the SD card: it creates <code>switch/<span data-game="package"></span>/</code>.</li>
       <li>In <strong>Sphaira</strong>, find the game, press X to open Options and choose <strong>Install Forwarder</strong>.
         Make sure <strong>Address Space</strong> is set to <strong>39-bit</strong>, choose <strong>Create Forwarder</strong>,
