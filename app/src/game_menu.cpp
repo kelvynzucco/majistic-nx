@@ -20,6 +20,7 @@
 #include <rex/string.h>
 #include <rex/system/achievement_manager.h>
 #include <rex/system/kernel_state.h>
+#include <rex/ui/image_decode.h>
 #include <rex/ui/imgui_drawer.h>
 #include <rex/ui/immediate_drawer.h>
 #include <rex/ui/keybinds.h>
@@ -27,6 +28,8 @@
 
 #include "game_menu_fonts.h"
 #include "game_menu_text.h"  // blur-nx (2026-11-18): the menu's text in the Xbox 360's twelve languages
+#include "majin/majin_github_icon.inc"  // majistic-nx (Stage 8.1): 64x64 white-alpha GitHub Mark PNG
+extern "C" const char* RexAppBuildStamp(void);
 #if BANJO_RENUT_RENDERER
 namespace renut::gpu {
 std::string OverlayDiag();  // port 436 (Theft4-NX's U21): overlay/overlay_drawer.cpp, the presents that drew the menus
@@ -396,6 +399,7 @@ std::vector<Setting> MakeSettings(const std::string& file) {
   add(T_LANGUAGE, "language", true, languages, 0, Tr(H_LANGUAGE));
   add(T_FRAMERATE, "frame_cap", false, {Q("30 fps", "30"), Q("60 fps", "60"), Q(Tr(C_OFF), "Off")}, 0,
       Tr(H_FRAMERATE));
+  add(T_FPS_COUNTER, "banjo_show_fps", false, on_off(), 0, Tr(H_FPS_COUNTER));
   add(T_HANDHELD, "banjo_renut_render_height_handheld", false,
       {C("960x540", "540", "540"), C("1024x576", "576", "576"), C("1088x612", "612", "612"),
        C("1152x648", "648", "648"), C("1216x684", "684", "684"), C("1280x720", "720", "720")},
@@ -421,7 +425,6 @@ std::vector<Setting> MakeSettings(const std::string& file) {
       steps.push_back(C(b > 0 ? "+" + std::to_string(b) : std::to_string(b), std::to_string(b), std::to_string(b)));
     add(T_BRIGHTNESS, "ssasr_brightness", false, std::move(steps), 5, Tr(H_BRIGHTNESS));  // 0
   }
-  add(T_RUMBLE, "input_rumble", false, on_off(), 0, Tr(H_RUMBLE), /*always_in_file=*/false);
   add(T_SMAA, "banjo_renut_smaa", false, on_off(), 0, Tr(H_SMAA));
   // majistic-nx: MSAA stays OFF by default (1x) to protect stock-clock 30 FPS.
   constexpr int kMsaaDefault = 0;
@@ -430,15 +433,6 @@ std::vector<Setting> MakeSettings(const std::string& file) {
   // blur-nx (2026-11-18, the user: "make 4 core mode an option ... on by default and a warning that it is highly
   // reccomended to be left on").
   add(T_FOURCORE, "four_core_mode", true, on_off(), 0, Tr(H_FOURCORE));
-  add(T_XBOXLAYOUT, "input_xbox_layout", false, on_off(), 0, Tr(H_XBOXLAYOUT));
-  add(T_SIDEWAYS, "input_joycon_sideways", false, on_off(), 0, Tr(H_SIDEWAYS));
-  add(T_SIDEWAYS_STICK, "input_joycon_sideways_stick", false, on_off(), 0, Tr(H_SIDEWAYS_STICK));
-  // blur-nx (2026-11-18, the user: "add an option to the config please exposed to the user to change the button config
-  // combo to open the menu"): input_menu_combo; any other set in the file shows as it is written.
-  add(T_MENUBUTTONS, "input_menu_combo", false,
-      {Q("A+B+X+Y+L+R", "A+B+X+Y+L+R"), Q("L+R+(-)", "L+R+MINUS"), Q("L+R+(+)", "L+R+PLUS"),
-       Q("ZL+ZR+(-)", "ZL+ZR+MINUS"), Q(Tr(C_STICKS), "LSTICK+RSTICK")},
-      0, TrS(H_MENUBUTTONS, file.c_str()));
   // blur-nx (2026-11-18, the user's requests): the menu's colour and font, both at once.
   add(T_MENUCOLOR, "menu_color", false,
       {Q(Tr(C_GREEN), "Green"), Q(Tr(C_YELLOW), "Yellow"), Q(Tr(C_RED), "Red"), Q(Tr(C_BLUE), "Blue"),
@@ -463,6 +457,15 @@ std::vector<Setting> MakeSettings(const std::string& file) {
   }
   if (g_game_rows)  // banjo-nx (2026-11-19): the game's own rows (game_menu.h)
     g_game_rows(s, g_lang, file);
+  // majistic-nx (Stage 8.1): Clean Exit row at the bottom of Settings (2-step confirm, saves majin.toml first).
+  {
+    Setting exit_row;
+    exit_row.label = Tr(T_EXIT_GAME);
+    exit_row.key = "#exit";
+    exit_row.choices = {C(Tr(R_EXIT_PRESS), "", "")};
+    exit_row.help = Tr(H_EXIT_GAME);
+    s.push_back(std::move(exit_row));
+  }
   return s;
 }
 
@@ -492,31 +495,141 @@ const XboxButton kXboxButtons[] = {
     {nullptr, C_DPAD_RIGHT, "right", "RIGHT", "RIGHT"},
 };
 constexpr const char* kResetKey = "#reset";
+constexpr const char* kExitKey = "#exit";
+
+struct CreditEntry {
+  bool is_section;
+  const char* title;
+  const char* detail;
+};
+
+constexpr CreditEntry kCreditsEntries[] = {
+    {true, "Port & Maintenance", nullptr},
+    {false, "kelvynzucco (Majistic NX)",
+     "Nintendo Switch port (PAL 0.0.0.3), HexaEngine relief & visual hooks (DoF, Bloom, Tyndall, Foliage, Draw Distance, Camera FOV & Frustum sync), Save fix, Switch prompts integration, DRS/SMAA & LTO+PGO tuning."},
+    {false, "majistic-recomp",
+     "PAL 0.0.0.3 function analysis seeds, dispatch tables, shader container sources, and HexaEngine reverse-engineering reference."},
+
+    {true, "Recompilation & Switch Architecture", nullptr},
+    {false, "renut_nx_ultimate_base & renut-nx (ChanseyIsTheBest)",
+     "Switch port base, SDK fork, plume deko3d backend, shader passes, CPU rounds, in-game menu, profiler & PGO pipeline (banjo-nx, sa2-nx, futari-nx, culdcept-nx, rr6-nx, sasrt-nx, blur-nx, peggle2-nx, deadpool-nx)."},
+    {false, "ReXGlue SDK v0.10.0 (Tom Clay) & Xenia (Ben Vanik & contributors)",
+     "Xbox 360 PowerPC static recompilation, kernel & audio emulation (BSD-3-Clause)."},
+    {false, "reNut (masterspike52 & reNut)",
+     "Direct3D9-level graphics renderer adapted for Nintendo Switch."},
+    {false, "XenosRecomp / reblue-XenosRecomp (hedge-dev & contributors)",
+     "Xbox 360 Xenos shader microcode to HLSL translator (MIT)."},
+    {false, "Upstream Switch Ports & Community Research",
+     "nfsmw-nx (StevensND), masseffect-nx (NebadasSwifty), NFSMW-Recompiled (madelrandel-blip), Ridge Racer 6 Recomp (Sirhalo23), plus ideas from ds2-nx (VasilkovND), Budokai3-nx (ramonDias07), Dunwall (VibePorter), naruto-rise-of-a-ninja-nx (malinkin-s), condemnedCOx360-Port-Switch (ipungsx), usf4-nx (Thorhax)."},
+
+    {true, "Graphics, Shaders & Switch Toolchain", nullptr},
+    {false, "devkitPro (devkitA64, libnx, deko3d, switch-tools)",
+     "Nintendo Switch AArch64 toolchain, Horizon OS runtime, deko3d Maxwell GPU API & NRO packaging."},
+    {false, "plume & deko3d Backend",
+     "Low-level graphics abstraction layer and Nintendo Switch deko3d backend (MIT)."},
+    {false, "uam (with SwitchWakerHD patches & Mesa components)",
+     "Maxwell / GM20B shader compiler producing precompiled Switch DKSH binaries (zlib / MIT / MPL-2.0)."},
+    {false, "Shader & Anti-Aliasing Stack",
+     "SPIRV-Cross, DXC, glslang, SPIRV-Tools, SPIRV-Headers, Vulkan-Headers, Vulkan Memory Allocator, SMAA."},
+
+    {true, "UI, Prompts, Fonts & System Integration", nullptr},
+    {false, "Kenney.nl Input Prompts 1.5A (CC0 1.0 Public Domain)",
+     "Nintendo Switch button prompt icons with live Letters / Position layout sync."},
+    {false, "Dear ImGui (Omar Cornut & contributors)",
+     "In-game settings menu, achievements viewer, FPS/frametime HUD & overlays (MIT)."},
+    {false, "Menu Fonts",
+     "Nintendo Switch System Font, ProggyTiny (Tristan Grimmer), Roboto (Christian Robertson), Karla (Jonathan Pinhorn), Cousine (Steve Matteson)."},
+    {false, "SaltyNX & Reverse-NX Integration",
+     "Live FPS/resolution publishing and handheld/docked mode detection."},
+
+    {true, "Libraries & Codecs", nullptr},
+    {false, "Audio & Video Codecs",
+     "FFmpeg (libavcodec, libavutil, switch-ffmpeg with averne's nvtegra backend), libopus, XMA2 decoder."},
+    {false, "Compression & Archiving",
+     "libmspack (Stuart Caie), LZ4 1.10 (Yann Collet), ZXC 0.15 (Bertrand Lebonnois), rapidhash (Nicolas De Carli), zlib, Zstandard."},
+    {false, "Core C++ Libraries",
+     "xxHash, SIMDe, fmt, spdlog, toml++, o1heap, utfcpp, CLI11, SDL3 (PC builds)."},
+
+    {true, "License & Trademarks", nullptr},
+    {false, "Open-Source Licenses (GPL-3.0 & Third-Party)",
+     "Zero copyrighted game assets are distributed with this port. Full notices in LICENSE, THIRD_PARTY_NOTICES.md and LICENSES/."},
+    {false, "Trademarks",
+     "Majin and the Forsaken Kingdom is a trademark of Bandai Namco Entertainment / Game Republic. Nintendo Switch is a trademark of Nintendo. Xbox 360 is a trademark of Microsoft. Not affiliated with or endorsed by any of them."},
+};
+
+int CreditsSelectableCount() {
+  int n = 0;
+  for (const CreditEntry& e : kCreditsEntries)
+    if (!e.is_section)
+      ++n;
+  return n;
+}
 
 const char* XboxButtonName(const XboxButton& b) { return b.label ? b.label : Tr(b.label_id); }
 
-std::vector<Setting> MakeControls(int player) {
+const XboxButton* FindXboxButtonByKey(const std::string& key) {
+  if (key.rfind("input_p1_", 0) != 0)
+    return nullptr;
+  const std::string suffix = key.substr(9);
+  for (const XboxButton& b : kXboxButtons)
+    if (suffix == b.suffix)
+      return &b;
+  return nullptr;
+}
+
+std::vector<Setting> MakeControls(const std::string& file) {
+  std::vector<Setting> s;
+  auto add_opt = [&](std::string label, std::string key, std::vector<Choice> choices, int def, std::string help,
+                     bool always_in_file = true) {
+    if (!rex::cvar::GetFlagInfo(key))
+      return;
+    Setting x;
+    x.label = std::move(label);
+    x.key = std::move(key);
+    x.restart = false;
+    x.always_in_file = always_in_file;
+    x.choices = std::move(choices);
+    x.default_choice = def;
+    x.help = std::move(help);
+    s.push_back(std::move(x));
+  };
+  auto on_off = [] { return std::vector<Choice>{C(Tr(C_ON), "true", "true"), C(Tr(C_OFF), "false", "false")}; };
+
+  // General controller & prompt settings consolidated into the single Controls tab (Majin is 1-player, and
+  // input_shared_assignment merges all connected Switch controllers into Player 1).
+  add_opt(Tr(T_RUMBLE), "input_rumble", on_off(), 0, Tr(H_RUMBLE), /*always_in_file=*/false);
+  add_opt(Tr(T_XBOXLAYOUT), "input_xbox_layout", on_off(), 1, Tr(H_XBOXLAYOUT));
+  add_opt("Button Prompts", "majin_button_prompts",
+          {Q("Switch (Auto)", "switch"), Q("Switch (Letters)", "switch_letters"),
+           Q("Switch (Position)", "switch_position"), Q("Xbox 360", "original")},
+          0,
+          "Kenney.nl Nintendo Switch button prompts (Auto mirrors Xbox layout: Letters vs Position), or original Xbox "
+          "360 icons.");
+  add_opt(Tr(T_MENUBUTTONS), "input_menu_combo",
+          {Q("A+B+X+Y+L+R", "A+B+X+Y+L+R"), Q("L+R+(-)", "L+R+MINUS"), Q("L+R+(+)", "L+R+PLUS"),
+           Q("ZL+ZR+(-)", "ZL+ZR+MINUS"), Q(Tr(C_STICKS), "LSTICK+RSTICK")},
+          1, TrS(H_MENUBUTTONS, file.c_str()));
+
   std::vector<Choice> buttons = {Q(Tr(C_DEFAULT), "")};
   for (const char* raw : {"A", "B", "X", "Y", "L", "R", "ZL", "ZR", "PLUS", "MINUS", "LSTICK", "RSTICK", "UP", "DOWN",
                           "LEFT", "RIGHT", "SL", "SR", "NONE"})
     buttons.push_back(Q(ButtonName(raw), raw));
-  std::vector<Setting> s;
   for (const XboxButton& b : kXboxButtons) {
     Setting x;
     x.label = std::string("Xbox ") + XboxButtonName(b);
-    x.key = "input_p" + std::to_string(player + 1) + "_" + b.suffix;
+    x.key = std::string("input_p1_") + b.suffix;
     x.restart = false;
     x.always_in_file = false;
     x.choices = buttons;
     x.default_choice = 0;
-    x.help = TrSD(H_CONTROL, XboxButtonName(b), player + 1);
+    x.help = TrSD(H_CONTROL, XboxButtonName(b), 1);
     s.push_back(std::move(x));
   }
   Setting reset;
   reset.label = Tr(R_RESET);
   reset.key = kResetKey;
   reset.choices = {C(Tr(R_PRESS), "", "")};
-  reset.help = TrD(H_RESET, player + 1);
+  reset.help = TrD(H_RESET, 1);
   s.push_back(std::move(reset));
   return s;
 }
@@ -553,7 +666,8 @@ bool Pressed(ImGuiKey a, ImGuiKey b = ImGuiKey_None, ImGuiKey c = ImGuiKey_None,
 std::string TabName(int i) {
   if (i == 0) return Tr(T_TAB_SETTINGS);
   if (i == 1) return Tr(T_TAB_ACHIEVEMENTS);
-  return TrD(T_TAB_CONTROLS, i - 1);
+  if (i == 2) return Tr(T_TAB_CONTROLS_SINGLE);
+  return Tr(T_TAB_CREDITS);
 }
 
 }  // namespace
@@ -670,11 +784,13 @@ void AddGameMenuFonts(ImFontAtlas* atlas) {
 
 GameMenuDialog::GameMenuDialog(rex::ui::ImGuiDrawer* drawer, std::filesystem::path config_path,
                                std::function<rex::Runtime*()> runtime,
-                               std::function<rex::ui::ImmediateDrawer*()> immediate_drawer)
+                               std::function<rex::ui::ImmediateDrawer*()> immediate_drawer,
+                               std::function<void()> on_exit)
     : rex::ui::ImGuiDialog(drawer),
       config_path_(std::move(config_path)),
       runtime_(std::move(runtime)),
-      immediate_drawer_(std::move(immediate_drawer)) {
+      immediate_drawer_(std::move(immediate_drawer)),
+      on_exit_(std::move(on_exit)) {
   rex::ui::RegisterBind("bind_game_menu", "F8", "Open or close the game menu (A+B+X+Y+L+R on the Switch)",
                         [this] { Toggle(); });
 }
@@ -704,6 +820,7 @@ void GameMenuDialog::Open() {
   }
   LoadValues();
   rex::ui::SetGameInputBlocked(true);
+  exit_armed_ = false;
   state_ = State::kOpening;
   scroll_to_row_ = true;
   draws_since_open_ = 0;  // port 436
@@ -711,6 +828,7 @@ void GameMenuDialog::Open() {
 }
 
 void GameMenuDialog::BeginClose() {
+  exit_armed_ = false;
   // The heavy live settings (the resolutions, MSAA) take their last choice now, once.
   for (Setting& s : settings_)
     if (s.apply_on_close && s.dirty)
@@ -718,6 +836,16 @@ void GameMenuDialog::BeginClose() {
   Save();
   state_ = State::kClosing;
   REXLOG_INFO("game menu: closed");
+}
+
+void GameMenuDialog::TriggerCleanExit() {
+  exit_armed_ = false;
+  Save();
+  REXLOG_INFO("game menu: clean exit requested");
+  rex::ui::SetGameInputBlocked(false);
+  state_ = State::kClosed;
+  if (on_exit_)
+    on_exit_();
 }
 
 int GameMenuDialog::UiLanguage() const {
@@ -740,19 +868,19 @@ void GameMenuDialog::Relabel() {
         to[i].choices[j].label = from[i].choices[j].label;
     }
   };
-  copy(settings_, MakeSettings(config_path_.filename().string()));
-  for (int p = 0; p < 4; ++p)
-    copy(controls_[p], MakeControls(p));
+  const std::string file = config_path_.filename().string();
+  copy(settings_, MakeSettings(file));
+  copy(controls_, MakeControls(file));
 }
 
 void GameMenuDialog::LoadValues() {
   if (!loaded_) {
-    settings_ = MakeSettings(config_path_.filename().string());
-    for (int p = 0; p < 4; ++p)
-      controls_[p] = MakeControls(p);
+    const std::string file = config_path_.filename().string();
+    settings_ = MakeSettings(file);
+    controls_ = MakeControls(file);
   }
   auto load = [&](Setting& s) {
-    if (s.key == kResetKey)
+    if (s.key == kResetKey || s.key == kExitKey)
       return;
     // A * setting keeps what was chosen for the next start; the others show what the game runs with now.
     if (loaded_ && (s.restart || s.dirty))
@@ -766,22 +894,28 @@ void GameMenuDialog::LoadValues() {
   };
   for (Setting& s : settings_)
     load(s);
-  for (auto& player : controls_)
-    for (Setting& s : player)
-      load(s);
+  for (Setting& s : controls_)
+    load(s);
   loaded_ = true;
 }
 
 void GameMenuDialog::Change(Setting& s, int step) {
+  if (s.key == kExitKey) {
+    if (!exit_armed_) {
+      exit_armed_ = true;
+    } else {
+      TriggerCleanExit();
+    }
+    return;
+  }
+  exit_armed_ = false;
   if (s.key == kResetKey) {
-    for (auto& player : controls_)
-      if (&player.back() == &s)
-        for (Setting& b : player)
-          if (b.key != kResetKey && b.value != b.default_choice) {
-            b.value = b.default_choice;
-            b.dirty = true;
-            Apply(b);
-          }
+    for (Setting& b : controls_)
+      if (b.key.rfind("input_p1_", 0) == 0 && b.value != b.default_choice) {
+        b.value = b.default_choice;
+        b.dirty = true;
+        Apply(b);
+      }
     return;
   }
   const int n = int(s.choices.size());
@@ -824,7 +958,7 @@ void GameMenuDialog::Apply(Setting& s) {
 void GameMenuDialog::Save() {
   std::vector<FileEdit> edits;
   auto collect = [&](Setting& s) {
-    if (!s.dirty || s.key == kResetKey || s.value < 0)
+    if (!s.dirty || s.key == kResetKey || s.key == kExitKey || s.value < 0)
       return;
     s.dirty = false;
     FileEdit e;
@@ -837,9 +971,8 @@ void GameMenuDialog::Save() {
   };
   for (Setting& s : settings_)
     collect(s);
-  for (auto& player : controls_)
-    for (Setting& s : player)
-      collect(s);
+  for (Setting& s : controls_)
+    collect(s);
   if (edits.empty())
     return;
   const bool ok = UpdateConfigFile(config_path_, edits);
@@ -871,7 +1004,9 @@ int GameMenuDialog::RowCount() const {
     rex::system::AchievementManager* manager = Achievements();
     return manager ? int(manager->ListAchievements().size()) : 0;
   }
-  return int(controls_[tab_ - kP1].size());
+  if (tab_ == kControls)
+    return int(controls_.size());
+  return CreditsSelectableCount();
 }
 
 void GameMenuDialog::OnDraw(ImGuiIO& io) {
@@ -913,33 +1048,49 @@ void GameMenuDialog::OnDraw(ImGuiIO& io) {
       BeginClose();
       return;
     }
-    if (Pressed(ImGuiKey_GamepadL1, ImGuiKey_PageUp, ImGuiKey_None, false))
+    if (Pressed(ImGuiKey_GamepadL1, ImGuiKey_PageUp, ImGuiKey_None, false)) {
       tab_ = (tab_ + kTabCount - 1) % kTabCount;
-    if (Pressed(ImGuiKey_GamepadR1, ImGuiKey_PageDown, ImGuiKey_None, false))
+      exit_armed_ = false;
+    }
+    if (Pressed(ImGuiKey_GamepadR1, ImGuiKey_PageDown, ImGuiKey_None, false)) {
       tab_ = (tab_ + 1) % kTabCount;
+      exit_armed_ = false;
+    }
     const int rows = RowCount();
     int& row = row_[tab_];
     if (rows > 0) {
       if (Pressed(ImGuiKey_GamepadDpadUp, ImGuiKey_GamepadLStickUp, ImGuiKey_UpArrow)) {
-        row = (row + rows - 1) % rows;
+        row = tab_ == kCredits ? std::max(0, row - 1) : (row + rows - 1) % rows;
+        exit_armed_ = false;
         scroll_to_row_ = true;
       }
       if (Pressed(ImGuiKey_GamepadDpadDown, ImGuiKey_GamepadLStickDown, ImGuiKey_DownArrow)) {
-        row = (row + 1) % rows;
+        row = tab_ == kCredits ? std::min(rows - 1, row + 1) : (row + 1) % rows;
+        exit_armed_ = false;
         scroll_to_row_ = true;
       }
       row = std::clamp(row, 0, rows - 1);
-      if (tab_ != kAchievements) {
-        Setting& s = tab_ == kSettings ? settings_[size_t(row)] : controls_[tab_ - kP1][size_t(row)];
+      if (tab_ != kAchievements && tab_ != kCredits) {
+        Setting& s = tab_ == kSettings ? settings_[size_t(row)] : controls_[size_t(row)];
         // Confirm by the layout, as ImGui's own (ApplyEntry): the bottom button with the Xbox layout, else A.
         const ImGuiKey confirm = io.ConfigNavSwapGamepadButtons ? ImGuiKey_GamepadFaceRight : ImGuiKey_GamepadFaceDown;
-        if (Pressed(ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft, ImGuiKey_LeftArrow))
-          Change(s, -1);
-        if (Pressed(ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadLStickRight, ImGuiKey_RightArrow) ||
-            Pressed(confirm, ImGuiKey_Enter, ImGuiKey_None, false))
-          Change(s, +1);
+        if (s.key == kExitKey) {
+          if (Pressed(confirm, ImGuiKey_Enter, ImGuiKey_None, false))
+            Change(s, +1);
+        } else {
+          if (Pressed(ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft, ImGuiKey_LeftArrow))
+            Change(s, -1);
+          if (Pressed(ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadLStickRight, ImGuiKey_RightArrow) ||
+              Pressed(confirm, ImGuiKey_Enter, ImGuiKey_None, false))
+            Change(s, +1);
+        }
       }
     }
+  }
+  if (state_ == State::kClosed) {
+    if (font)
+      ImGui::PopFont();
+    return;
   }
   if (tab_ != before_tab)
     scroll_to_row_ = true;
@@ -983,18 +1134,20 @@ void GameMenuDialog::OnDraw(ImGuiIO& io) {
       ImGui::SetWindowFontScale(scale);
     const float width = ImGui::GetContentRegionAvail().x;
     DrawTabs(width);
-    // The Achievements tab has no help: its list takes the footer's help space (the window's height stays).
-    const float footer_here = tab_ == kAchievements ? FooterKeysHeight() : footer;
+    // The Achievements and Credits tabs have no per-row help: their content uses the footer's help space.
+    const float footer_here = (tab_ == kAchievements || tab_ == kCredits) ? FooterKeysHeight() : footer;
     ImGui::BeginChild("##list", ImVec2(0.0f, list + footer - footer_here), ImGuiChildFlags_None,
                       ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoScrollbar);
     if (!font)
       ImGui::SetWindowFontScale(scale);
     if (tab_ == kSettings)
-      DrawSettingsRows(settings_, false, 0);
+      DrawSettingsRows(settings_, false);
     else if (tab_ == kAchievements)
       DrawAchievements();
+    else if (tab_ == kControls)
+      DrawSettingsRows(controls_, true);
     else
-      DrawSettingsRows(controls_[tab_ - kP1], true, tab_ - kP1);
+      DrawCredits();
     ImGui::EndChild();
     DrawFooter(footer_here);
   }
@@ -1037,6 +1190,10 @@ void GameMenuDialog::DrawTabs(float width) {
     sep = tab_size * 1.1f;
     pad = tab_size * 0.45f;
   }
+  if (total_of(tab_font, tab_size, sep) > room) {
+    sep = tab_size * 0.65f;
+    pad = tab_size * 0.28f;
+  }
   const float total = total_of(tab_font, tab_size, sep);
   float x = origin.x + hint_w + font * 0.6f + std::max(0.0f, (room - total) * 0.5f);
   for (int i = 0; i < kTabCount; ++i) {
@@ -1053,6 +1210,7 @@ void GameMenuDialog::DrawTabs(float width) {
     ImGui::InvisibleButton("##tab", ImVec2(b.x - a.x, b.y - a.y));
     if (ImGui::IsItemClicked() && state_ == State::kOpen && tab_ != i) {
       tab_ = i;
+      exit_armed_ = false;
       scroll_to_row_ = true;
     }
     ImGui::PopID();
@@ -1079,7 +1237,7 @@ void GameMenuDialog::DrawTabs(float width) {
   ImGui::Dummy(ImVec2(width, 0.0f));
 }
 
-void GameMenuDialog::DrawSettingsRows(std::vector<Setting>& rows, bool controls, int player) {
+void GameMenuDialog::DrawSettingsRows(std::vector<Setting>& rows, bool controls) {
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const float width = ImGui::GetContentRegionAvail().x;
   const float font = ImGui::GetFontSize();
@@ -1097,10 +1255,15 @@ void GameMenuDialog::DrawSettingsRows(std::vector<Setting>& rows, bool controls,
     ImGui::InvisibleButton("##row", ImVec2(width, row_height_));
     if (ImGui::IsItemClicked() && state_ == State::kOpen) {
       const float mx = ImGui::GetIO().MousePos.x - p.x;
-      if (s.key != kResetKey && mx >= value_x && mx < value_x + arrow_w)
-        Change(s, -1);
-      else if (mx >= value_x + value_w - arrow_w || (sel && mx >= value_x) || s.key == kResetKey)
+      if (s.key == kExitKey) {
         Change(s, +1);
+      } else if (s.key != kResetKey && mx >= value_x && mx < value_x + arrow_w) {
+        Change(s, -1);
+      } else if (mx >= value_x + value_w - arrow_w || (sel && mx >= value_x) || s.key == kResetKey) {
+        Change(s, +1);
+      } else {
+        exit_armed_ = false;
+      }
       selected = int(i);
     }
     if (sel && scroll_to_row_) {
@@ -1128,23 +1291,30 @@ void GameMenuDialog::DrawSettingsRows(std::vector<Setting>& rows, bool controls,
     }
     // The value, between its arrows.
     std::string value;
-    if (s.key == kResetKey) {
+    const bool is_action = (s.key == kResetKey || s.key == kExitKey);
+    if (s.key == kExitKey) {
+      value = Tr(exit_armed_ ? R_EXIT_CONFIRM : R_EXIT_PRESS);
+    } else if (s.key == kResetKey) {
       value = s.choices[0].label;
     } else if (s.value < 0) {
       value = s.custom;
     } else if (controls && s.value == 0) {
-      // "Default (B)": the Switch button the layout gives this Xbox button.
-      const XboxButton& xb = kXboxButtons[i < std::size(kXboxButtons) ? i : 0];
-      value = TrS(C_DEFAULT_OF, ButtonName(by_position ? xb.by_position : xb.by_letter).c_str());
+      if (const XboxButton* xb = FindXboxButtonByKey(s.key)) {
+        // "Default (B)": the Switch button the layout gives this Xbox button.
+        value = TrS(C_DEFAULT_OF, ButtonName(by_position ? xb->by_position : xb->by_letter).c_str());
+      } else {
+        value = s.choices[size_t(s.value)].label;
+      }
     } else {
       value = s.choices[size_t(s.value)].label;
     }
     const bool pending = s.restart && s.value != s.running;
-    const bool warn = s.key == "four_core_mode" && s.value != s.default_choice;  // Off: the warning's colour
+    const bool warn = (s.key == "four_core_mode" && s.value != s.default_choice) ||
+                      (s.key == kExitKey && exit_armed_);  // Off or armed exit: warning colour
     const ImVec2 vs = ImGui::CalcTextSize(value.c_str());
     const float vx = p.x + value_x + (value_w - vs.x) * 0.5f;
     dl->AddText(ImVec2(vx, ty), U32(warn ? kWarn : pending ? kPending : (sel ? kAccent : kText)), value.c_str());
-    if (sel && s.key != kResetKey) {
+    if (sel && !is_action) {
       const float cy = p.y + row_height_ * 0.5f, h = font * 0.32f;
       const float lx = p.x + value_x + arrow_w * 0.35f, rx = p.x + value_x + value_w - arrow_w * 0.35f;
       dl->AddTriangleFilled(ImVec2(lx, cy), ImVec2(lx + h * 1.3f, cy - h), ImVec2(lx + h * 1.3f, cy + h), U32(kAccent));
@@ -1157,7 +1327,6 @@ void GameMenuDialog::DrawSettingsRows(std::vector<Setting>& rows, bool controls,
       dl->AddText(g_text_font, g_text_size, ImVec2(tx, ty + (font - g_text_size) * 0.7f), U32(kPending, 0.85f), tag);
     }
   }
-  (void)player;
 }
 
 void GameMenuDialog::DrawAchievements() {
@@ -1262,6 +1431,127 @@ void GameMenuDialog::DrawAchievements() {
   ImGui::EndChild();
 }
 
+void GameMenuDialog::DrawCredits() {
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  const float width = ImGui::GetContentRegionAvail().x;
+  const float font = ImGui::GetFontSize();
+  const float pad = font * 0.7f;
+
+  // Lazy-decode the embedded 64x64 GitHub Mark icon once on first draw.
+  if (!github_icon_tried_) {
+    rex::ui::ImmediateDrawer* immediate = immediate_drawer_ ? immediate_drawer_() : nullptr;
+    if (immediate) {
+      github_icon_tried_ = true;
+      int w = 0, h = 0;
+      std::vector<uint8_t> rgba = rex::ui::DecodeImageRGBA(kMajinGitHubIconPng, sizeof(kMajinGitHubIconPng), w, h);
+      if (!rgba.empty() && w > 0 && h > 0) {
+        github_icon_ = immediate->CreateTexture(uint32_t(w), uint32_t(h), rex::ui::ImmediateTextureFilter::kLinear,
+                                                false, rgba.data());
+      }
+    }
+  }
+
+  // Top GitHub repository banner: [GitHub Icon] kelvynzucco/majistic-nx
+  {
+    const float icon_sz = font * 2.15f;
+    const float banner_h = std::max(icon_sz + pad * 1.1f, font + g_text_size * 2.35f + pad);
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const ImVec2 ba(p.x, p.y + 2.0f), bb(p.x + width, p.y + banner_h);
+    dl->AddRectFilled(ba, bb, U32(kPanel), 8.0f);
+    dl->AddRect(ba, bb, U32(kAccentDim), 8.0f, 0, 1.5f);
+    dl->AddRectFilled(ba, ImVec2(ba.x + 5.0f, bb.y), U32(kAccent), 2.0f);
+
+    const ImVec2 ia(p.x + pad * 1.4f, p.y + 2.0f + (banner_h - 2.0f - icon_sz) * 0.5f);
+    const ImVec2 ib(ia.x + icon_sz, ia.y + icon_sz);
+    if (github_icon_) {
+      dl->AddImage(reinterpret_cast<ImTextureID>(github_icon_.get()), ia, ib, ImVec2(0, 0), ImVec2(1, 1),
+                   IM_COL32_WHITE);
+    } else {
+      dl->AddCircleFilled(ImVec2((ia.x + ib.x) * 0.5f, (ia.y + ib.y) * 0.5f), icon_sz * 0.45f, IM_COL32_WHITE, 24);
+    }
+
+    const float tx = ib.x + pad * 0.9f;
+    const float text_block_h = font + g_text_size * 1.35f;
+    const float ty = p.y + 2.0f + (banner_h - 2.0f - text_block_h) * 0.5f;
+    dl->AddText(ImVec2(tx, ty), U32(kAccent), "kelvynzucco/majistic-nx");
+
+    std::string subtitle = "Majin and the Forsaken Kingdom  |  Nintendo Switch (PAL 0.0.0.3)";
+    const char* stamp = RexAppBuildStamp();
+    if (stamp && stamp[0]) {
+      subtitle += "  |  ";
+      subtitle += stamp;
+    }
+    dl->AddText(g_text_font, g_text_size, ImVec2(tx, ty + font * 1.15f), U32(kTextDim), subtitle.c_str(), nullptr,
+                p.x + width - pad - tx);
+    ImGui::Dummy(ImVec2(width, banner_h + font * 0.45f));
+  }
+
+  // Scrollable credits list.
+  int& selected = row_[tab_];
+  ImGui::BeginChild("##credits", ImVec2(0.0f, 0.0f), ImGuiChildFlags_None, ImGuiWindowFlags_NoNav);
+  ImDrawList* cl = ImGui::GetWindowDrawList();
+  const float cw = ImGui::GetContentRegionAvail().x;
+  const float text_w = std::max(120.0f, cw - pad * 2.6f);
+  int item_idx = 0;
+
+  for (size_t i = 0; i < std::size(kCreditsEntries); ++i) {
+    const CreditEntry& e = kCreditsEntries[i];
+    if (e.is_section) {
+      const float sec_h = font * 1.45f;
+      const ImVec2 p = ImGui::GetCursorScreenPos();
+      const float sy = p.y + (i == 0 ? font * 0.1f : font * 0.35f);
+      cl->AddText(ImVec2(p.x + pad * 0.8f, sy), U32(kAccent), e.title);
+      const float lw = ImGui::CalcTextSize(e.title).x;
+      const float line_y = sy + font * 0.55f;
+      const float line_x = p.x + pad * 0.8f + lw + pad * 0.7f;
+      if (line_x < p.x + cw - pad)
+        cl->AddLine(ImVec2(line_x, line_y), ImVec2(p.x + cw - pad, line_y), U32(kAccentDim, 0.55f), 1.5f);
+      ImGui::Dummy(ImVec2(cw, sec_h + (i == 0 ? 0.0f : font * 0.25f)));
+      continue;
+    }
+
+    const int cur = item_idx++;
+    const bool sel = cur == selected;
+    const ImVec2 detail_sz = e.detail ? TextSize(e.detail, text_w) : ImVec2(0.0f, 0.0f);
+    const float item_h = font * 1.25f + detail_sz.y + font * 0.55f;
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const float item_top = ImGui::GetCursorPosY();
+
+    ImGui::PushID(cur);
+    ImGui::InvisibleButton("##cred", ImVec2(cw, item_h));
+    if (ImGui::IsItemClicked() && state_ == State::kOpen)
+      selected = cur;
+    ImGui::PopID();
+
+    if (sel && scroll_to_row_) {
+      const float view_h = ImGui::GetWindowHeight();
+      const float scroll_y = ImGui::GetScrollY();
+      if (cur == 0) {
+        ImGui::SetScrollY(0.0f);
+      } else if (item_top < scroll_y + font * 1.5f) {
+        ImGui::SetScrollY(std::max(0.0f, item_top - font * 1.5f));
+      } else if (item_top + item_h > scroll_y + view_h - font * 0.5f) {
+        ImGui::SetScrollY(std::max(0.0f, item_top + item_h - view_h + font * 0.5f));
+      }
+      scroll_to_row_ = false;
+    }
+
+    const ImVec2 ra(p.x, p.y + 2.0f), rb(p.x + cw - 4.0f, p.y + item_h - 2.0f);
+    if (sel) {
+      cl->AddRectFilled(ra, rb, U32(kAccentDark), 6.0f);
+      cl->AddRectFilled(ra, ImVec2(ra.x + 4.0f, rb.y), U32(kAccent), 2.0f);
+    } else {
+      cl->AddLine(ImVec2(ra.x + pad, rb.y + 1.0f), ImVec2(rb.x - pad, rb.y + 1.0f), U32(kAccentDim, 0.28f), 1.0f);
+    }
+    cl->AddText(ImVec2(p.x + pad * 1.4f, p.y + font * 0.25f), U32(sel ? kAccent : kText), e.title);
+    if (e.detail) {
+      cl->AddText(g_text_font, g_text_size, ImVec2(p.x + pad * 1.4f, p.y + font * 1.35f),
+                  U32(sel ? kText : kTextDim), e.detail, nullptr, text_w);
+    }
+  }
+  ImGui::EndChild();
+}
+
 namespace {
 // The footer's texts, in the menu's language.
 #define kNote Tr(F_NOTE)
@@ -1271,7 +1561,7 @@ namespace {
 
 // The chosen row's help (and whether it is the four-core warning).
 static const std::string* HelpOf(int tab, const int* rows, const std::vector<GameMenuDialog::Setting>& settings,
-                                 const std::vector<GameMenuDialog::Setting>* controls, bool* warning) {
+                                 const std::vector<GameMenuDialog::Setting>& controls, bool* warning) {
   if (warning)
     *warning = false;
   if (tab == 0 && rows[0] < int(settings.size())) {
@@ -1279,8 +1569,8 @@ static const std::string* HelpOf(int tab, const int* rows, const std::vector<Gam
       *warning = settings[size_t(rows[0])].key == "four_core_mode";
     return &settings[size_t(rows[0])].help;
   }
-  if (tab >= 2 && tab < 6 && rows[tab] < int(controls[tab - 2].size()))
-    return &controls[tab - 2][size_t(rows[tab])].help;
+  if (tab == 2 && rows[2] < int(controls.size()))
+    return &controls[size_t(rows[2])].help;
   return nullptr;
 }
 
@@ -1297,7 +1587,7 @@ float GameMenuDialog::FooterHeight(float width) const {
         help_h = std::max(help_h, TextSize(s.help.c_str(), width - font * 0.6f).y + g_text_size * 0.3f);
   };
   taller(settings_);
-  taller(controls_[0]);
+  taller(controls_);
   const bool one_line = TextSize(kNote).x + TextSize(kKeysList).x + font * 1.5f <= width;
   return font * 0.55f + help_h + line * (one_line ? 1.0f : 2.0f);
 }
@@ -1319,7 +1609,7 @@ void GameMenuDialog::DrawFooter(float height) {
     dl->AddText(g_text_font, g_text_size, ImVec2(p.x + font * 0.3f, p.y + font * 0.45f),
                 U32(warning ? kWarn : kTextDim), help->c_str(), nullptr, width - font * 0.6f);
   // The * note and the buttons, at the bottom.
-  const char* keys = tab_ == kAchievements ? kKeysScroll : kKeysList;
+  const char* keys = (tab_ == kAchievements || tab_ == kCredits) ? kKeysScroll : kKeysList;
   const bool note = tab_ == kSettings;
   const bool one_line = TextSize(kNote).x + TextSize(kKeysList).x + font * 1.5f <= width;
   const float keys_y = p.y + height - line + (line - g_text_size) * 0.5f;

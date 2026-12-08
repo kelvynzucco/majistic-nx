@@ -2,6 +2,7 @@
 #include <rex/cvar.h>
 
 REXCVAR_DECLARE(bool, deadpool_fps_overlay_skip_empty);  // renut_engine/FPS.cpp (deadpool-nx)
+REXCVAR_DECLARE(bool, banjo_show_fps);                   // profiler/profiler.cpp
 #include <rex/ui/imgui_dialog.h>
 #include <rex/ui/keybinds.h>
 #include "imgui.h"
@@ -47,7 +48,9 @@ class FpsOverlayDialog : public rex::ui::ImGuiDialog {
 public:
     explicit FpsOverlayDialog(rex::ui::ImGuiDrawer* drawer) : rex::ui::ImGuiDialog(drawer) {
         rex::ui::RegisterBind("bind_fps_overlay", "F1", "Toggle FPS overlay", [this] {
-            if (fpsManager) fpsManager->showFPS = !fpsManager->showFPS;
+            const bool next = !REXCVAR_GET(banjo_show_fps);
+            rex::cvar::SetFlagByName("banjo_show_fps", next ? "true" : "false");
+            if (fpsManager) fpsManager->showFPS = next;
             });
     }
 
@@ -58,7 +61,12 @@ public:
     FPSManager* fpsManager = nullptr;
 
     // blur-nx (2026-11-18, #27): only while the counter shows.
-    bool WantsFrame() const override { return fpsManager && fpsManager->showFPS; }
+    // majistic-nx (Stage 8.1): read banjo_show_fps live so the in-game Settings toggle takes effect immediately.
+    bool WantsFrame() const override {
+        const bool show = REXCVAR_GET(banjo_show_fps);
+        if (fpsManager) fpsManager->showFPS = show;
+        return fpsManager && show;
+    }
 
     void OnDraw(ImGuiIO& io) override {
 
@@ -66,7 +74,9 @@ public:
         if(flock > 120){ flock = 0;}
         else{ flock++; }
 
-        if (!fpsManager || !fpsManager->showFPS) return;
+        const bool show = REXCVAR_GET(banjo_show_fps);
+        if (fpsManager) fpsManager->showFPS = show;
+        if (!fpsManager || !show) return;
         if (!AppImGuiReady()) return;  // renut-ultimate (port 66)
 
         // deadpool-nx (2026-11-19, v1.0.0): no window when there is nothing to show in it (no counter yet, no host or
@@ -77,23 +87,28 @@ public:
             generatedFps <= 0.5f)
             return;
 
-        const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoDecoration;
+        const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs;
 
         ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f), ImGuiCond_Always);
-        ImGui::SetNextWindowBgAlpha(0.55f);
+        ImGui::SetNextWindowBgAlpha(0.65f);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 6.0f);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 5.0f));
         ImGui::Begin("##FPSOverlay", nullptr, flags);
 
         for (auto& counter : fpsManager->counters) {
             float fps = counter->averageFps;
+            float ms = counter->averageMs;
             ImVec4 color;
-            if (fps < 30.0f) color = ImVec4(1.0f, 0.15f, 0.15f, 1.0f);
-            else if (fps < 60.0f) color = ImVec4(1.0f, 0.9f, 0.0f, 1.0f);
-            else if (fps <= 70.0f) color = ImVec4(0.2f, 1.0f, 0.2f, 1.0f);
-            else color = ImVec4(0.2f, 0.6f, 1.0f, 1.0f);
+            if (fps < 24.0f) color = ImVec4(1.0f, 0.22f, 0.22f, 1.0f);
+            else if (fps < 29.0f) color = ImVec4(1.0f, 0.85f, 0.15f, 1.0f);
+            else if (fps < 58.0f) color = ImVec4(0.25f, 0.95f, 0.35f, 1.0f);
+            else color = ImVec4(0.25f, 0.90f, 1.0f, 1.0f);
 
-            // Port 196 (S4ep1-nx's): "Shown" counts new images on the display; cpu and gpu only where a game hook
-            // sets them.
-            ImGui::TextColored(color, "%.0f FPS", fps);
+            // Port 196 (S4ep1-nx's): "Shown" counts new images on the display; majistic-nx adds live frametime (ms).
+            if (ms > 0.01f)
+                ImGui::TextColored(color, "%.1f FPS  (%.1f ms)", fps, ms);
+            else
+                ImGui::TextColored(color, "%.1f FPS", fps);
             if (cpuMS > 0.0) ImGui::TextColored(color,"cpu: %.1fms", cpuMS);
             if (gpuMS > 0.0) ImGui::TextColored(color,"gpu: %.1fms", gpuMS);
         }
@@ -108,5 +123,6 @@ public:
         }
 
         ImGui::End();
+        ImGui::PopStyleVar(2);
     }
 };

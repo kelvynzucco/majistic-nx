@@ -37,6 +37,7 @@ class AchievementManager;
 namespace ui {
 class AchievementIconCache;
 class ImmediateDrawer;
+class ImmediateTexture;
 }  // namespace ui
 }  // namespace rex
 
@@ -50,7 +51,8 @@ class GameMenuDialog : public rex::ui::ImGuiDialog {
   // The runtime and the immediate drawer are asked for when drawn: the dialogs are made before the runtime (the
   // console's first test showed "not loaded" for the achievements: the runtime given then was null).
   GameMenuDialog(rex::ui::ImGuiDrawer* drawer, std::filesystem::path config_path,
-                 std::function<rex::Runtime*()> runtime, std::function<rex::ui::ImmediateDrawer*()> immediate_drawer);
+                 std::function<rex::Runtime*()> runtime, std::function<rex::ui::ImmediateDrawer*()> immediate_drawer,
+                 std::function<void()> on_exit = {});
   ~GameMenuDialog() override;
 
   // The F8 bind (the UI thread): opens the menu, or closes it when open.
@@ -79,7 +81,7 @@ class GameMenuDialog : public rex::ui::ImGuiDialog {
 
  private:
   enum class State { kClosed, kOpening, kOpen, kClosing };
-  enum Tab { kSettings, kAchievements, kP1, kP2, kP3, kP4, kTabCount };
+  enum Tab { kSettings, kAchievements, kControls, kCredits, kTabCount };
 
   void Open();
   void BeginClose();
@@ -94,23 +96,29 @@ class GameMenuDialog : public rex::ui::ImGuiDialog {
   int RowCount() const;
 
   void DrawTabs(float width);
-  void DrawSettingsRows(std::vector<Setting>& rows, bool controls, int player);
+  void DrawSettingsRows(std::vector<Setting>& rows, bool controls);
   void DrawAchievements();
+  void DrawCredits();
   void DrawFooter(float height);
+  void TriggerCleanExit();
   float FooterHeight(float width) const;
   float FooterKeysHeight() const;  // the footer with the buttons' line alone (the Achievements tab)
 
   std::filesystem::path config_path_;
   std::function<rex::Runtime*()> runtime_;
   std::function<rex::ui::ImmediateDrawer*()> immediate_drawer_;
+  std::function<void()> on_exit_;
   std::unique_ptr<rex::ui::AchievementIconCache> icons_;
+  std::unique_ptr<rex::ui::ImmediateTexture> github_icon_;
+  bool github_icon_tried_ = false;
+  bool exit_armed_ = false;
 
   State state_ = State::kClosed;
   int tab_ = kSettings;
   int row_[kTabCount] = {};
   bool scroll_to_row_ = false;
   std::vector<Setting> settings_;
-  std::vector<Setting> controls_[4];
+  std::vector<Setting> controls_;
   bool loaded_ = false;
   float row_height_ = 0.0f;
   uint32_t draws_since_open_ = 0;  // port 436: the frames drawn since Open (the log's first and 120th)

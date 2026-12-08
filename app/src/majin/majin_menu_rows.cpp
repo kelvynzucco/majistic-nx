@@ -114,11 +114,6 @@ void AppendMajinRows(std::vector<Setting>& settings, int /*language_row*/, const
        C("0.95x", "0.950000", "0.95"), C("1.00x (Original)", "1.000000", "1.0")},
       0, "Camera field of view and synced frustum/shadow culling scale (0.80x Switch handheld default; max 1.00x original).");
 
-  add("Button Prompts", "majin_button_prompts", false,
-      {Q("Switch (Auto)", "switch"), Q("Switch (Letters)", "switch_letters"),
-       Q("Switch (Position)", "switch_position"), Q("Xbox 360", "original")},
-      0, "Kenney.nl Nintendo Switch button prompts (Auto mirrors Xbox layout: Letters vs Position), or original Xbox 360 icons.");
-
   add("Skip Intro Logos", "majin_skip_intro_logos", true, on_off(), 1,
       "Skip publisher and developer logo movies at startup and go straight to the title screen.");
 

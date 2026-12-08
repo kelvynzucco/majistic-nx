@@ -23,6 +23,9 @@ enum MenuText : int {
   // ssasr-nx (2026-11-28, the user: "an option in the games config in game menu to adjust the gamma"):
   // ssasr_brightness
   T_BRIGHTNESS, H_BRIGHTNESS,
+  // majistic-nx (Stage 8.1): FPS / frametime counter toggle, Clean Exit action, Credits tab, and single Controls tab
+  T_TAB_CREDITS, T_FPS_COUNTER, H_FPS_COUNTER, T_EXIT_GAME, H_EXIT_GAME, R_EXIT_PRESS, R_EXIT_CONFIRM,
+  T_TAB_CONTROLS_SINGLE,
   kMenuTextCount
 };
 
@@ -86,6 +89,15 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "Brightness",
         "Darkens (below 0) or brightens (above 0) the picture's midtones; black and white stay as they are. 0: the game's own look. Applied at once.",
+        // majistic-nx (Stage 8.1): T_TAB_CREDITS, T_FPS_COUNTER, H_FPS_COUNTER, T_EXIT_GAME, H_EXIT_GAME, R_EXIT_PRESS, R_EXIT_CONFIRM
+        "Credits",
+        "FPS / Frametime counter",
+        "Shows live frame rate (FPS) and frame time (ms) in the top-left corner. Applied at once.",
+        "Exit game",
+        "Saves settings to majin.toml and exits the game cleanly. Press twice to confirm.",
+        "Press to exit",
+        "Press again to confirm",
+        "Controls",
     },
     {  // French
         "Paramètres", "Succès", "Commandes J%d",
@@ -137,6 +149,15 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "Luminosité",
         "Assombrit (sous 0) ou éclaircit (au-dessus de 0) les tons moyens de l'image ; le noir et le blanc ne changent pas. 0 : l'aspect d'origine du jeu. Appliqué immédiatement.",
+        // majistic-nx (Stage 8.1)
+        "Crédits",
+        "Compteur FPS / Frametime",
+        "Affiche la fréquence d'images (FPS) et le temps par image (ms) en haut à gauche. Appliqué immédiatement.",
+        "Quitter le jeu",
+        "Enregistre les paramètres dans majin.toml et quitte proprement. Appuyez deux fois pour confirmer.",
+        "Appuyer pour quitter",
+        "Appuyer encore pour confirmer",
+        "Commandes",
     },
     {  // German
         "Einstellungen", "Erfolge", "Steuerung S%d",
@@ -189,6 +210,15 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "Helligkeit",
         "Dunkelt die Mitteltöne des Bildes ab (unter 0) oder hellt sie auf (über 0); Schwarz und Weiß bleiben unverändert. 0: das Originalbild des Spiels. Wird sofort übernommen.",
+        // majistic-nx (Stage 8.1)
+        "Mitwirkende",
+        "FPS / Frametime-Anzeige",
+        "Zeigt Bildrate (FPS) und Framezeit (ms) oben links an. Wird sofort übernommen.",
+        "Spiel beenden",
+        "Speichert die Einstellungen in majin.toml und beendet das Spiel sauber. Zweimal drücken zum Bestätigen.",
+        "Zum Beenden drücken",
+        "Erneut drücken zum Bestätigen",
+        "Steuerung",
     },
     {  // Italian
         "Impostazioni", "Obiettivi", "Comandi G%d",
@@ -241,6 +271,15 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "Luminosità",
         "Scurisce (sotto 0) o schiarisce (sopra 0) i toni medi dell'immagine; il nero e il bianco restano invariati. 0: l'aspetto originale del gioco. Applicato subito.",
+        // majistic-nx (Stage 8.1)
+        "Crediti",
+        "Contatore FPS / Frametime",
+        "Mostra fotogrammi al secondo (FPS) e tempo di frame (ms) in alto a sinistra. Applicato subito.",
+        "Esci dal gioco",
+        "Salva le impostazioni in majin.toml ed esce in modo pulito. Premi due volte per confermare.",
+        "Premi per uscire",
+        "Premi di nuovo per confermare",
+        "Comandi",
     },
     {  // Spanish
         "Ajustes", "Logros", "Controles J%d",
@@ -292,6 +331,15 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "Brillo",
         "Oscurece (por debajo de 0) o aclara (por encima de 0) los tonos medios de la imagen; el negro y el blanco no cambian. 0: el aspecto original del juego. Se aplica al instante.",
+        // majistic-nx (Stage 8.1)
+        "Créditos",
+        "Contador FPS / Frametime",
+        "Muestra los FPS y el tiempo por fotograma (ms) en la esquina superior izquierda. Se aplica al instante.",
+        "Salir del juego",
+        "Guarda los ajustes en majin.toml y cierra el juego de forma segura. Pulsa dos veces para confirmar.",
+        "Pulsa para salir",
+        "Pulsa otra vez para confirmar",
+        "Controles",
     },
     {  // Polish
         "Ustawienia", "Osiągnięcia", "Sterowanie G%d",
@@ -342,6 +390,15 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "Jasność",
         "Przyciemnia (poniżej 0) lub rozjaśnia (powyżej 0) półtony obrazu; czerń i biel pozostają bez zmian. 0: oryginalny wygląd gry. Stosowane od razu.",
+        // majistic-nx (Stage 8.1)
+        "Twórcy",
+        "Licznik FPS / Frametime",
+        "Pokazuje klatki na sekundę (FPS) i czas klatki (ms) w lewym górnym rogu. Stosowane od razu.",
+        "Wyjdź z gry",
+        "Zapisuje ustawienia w majin.toml i bezpiecznie zamyka grę. Naciśnij dwukrotnie, aby potwierdzić.",
+        "Naciśnij, aby wyjść",
+        "Naciśnij ponownie, aby potwierdzić",
+        "Sterowanie",
     },
     {  // Russian
         "Настройки", "Достижения", "Управление И%d",
@@ -392,6 +449,15 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "Яркость",
         "Затемняет (ниже 0) или осветляет (выше 0) средние тона изображения; чёрный и белый не меняются. 0 — исходный вид игры. Применяется сразу.",
+        // majistic-nx (Stage 8.1)
+        "Авторы",
+        "Счётчик FPS / Frametime",
+        "Показывает частоту кадров (FPS) и время кадра (мс) в левом верхнем углу. Применяется сразу.",
+        "Выйти из игры",
+        "Сохраняет настройки в majin.toml и корректно закрывает игру. Нажмите дважды для подтверждения.",
+        "Нажмите для выхода",
+        "Нажмите ещё раз для подтверждения",
+        "Управление",
     },
     {  // Portuguese
         "Configurações", "Conquistas", "Controles J%d",
@@ -443,6 +509,15 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "Brilho",
         "Escurece (abaixo de 0) ou clareia (acima de 0) os tons médios da imagem; o preto e o branco não mudam. 0: o visual original do jogo. Aplicado na hora.",
+        // majistic-nx (Stage 8.1)
+        "Créditos",
+        "Contador de FPS / Frametime",
+        "Exibe a taxa de quadros (FPS) e o tempo de quadro (ms) no canto superior esquerdo. Aplicado na hora.",
+        "Sair do jogo",
+        "Salva as configurações em majin.toml e encerra o jogo de forma segura. Pressione duas vezes para confirmar.",
+        "Pressione para sair",
+        "Pressione novamente para confirmar",
+        "Controles",
     },
     {  // Japanese
         "設定", "実績", "P%d 操作",
@@ -486,6 +561,15 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "明るさ",
         "画像の中間調を暗く（0未満）または明るく（0より上）します。黒と白は変わりません。0：ゲーム本来の見た目。すぐに反映されます。",
+        // majistic-nx (Stage 8.1)
+        "クレジット",
+        "FPS / フレーム時間表示",
+        "左上にFPSとフレーム時間(ms)を表示します。すぐに反映されます。",
+        "ゲームを終了",
+        "設定を majin.toml に保存して安全に終了します。もう一度押して確定します。",
+        "押して終了",
+        "もう一度押して確定",
+        "操作",
     },
     {  // Korean
         "설정", "도전 과제", "P%d 조작",
@@ -529,6 +613,15 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "밝기",
         "화면의 중간 톤을 어둡게(0 미만) 또는 밝게(0 초과) 합니다. 검은색과 흰색은 그대로입니다. 0: 게임 원래의 화면. 바로 적용됩니다.",
+        // majistic-nx (Stage 8.1)
+        "크레딧",
+        "FPS / 프레임 시간 표시",
+        "왼쪽 상단에 FPS와 프레임 시간(ms)을 표시합니다. 바로 적용됩니다.",
+        "게임 종료",
+        "설정을 majin.toml에 저장하고 안전하게 종료합니다. 두 번 눌러 확인하세요.",
+        "눌러서 종료",
+        "다시 눌러 확인",
+        "조작",
     },
     {  // Chinese (Simplified)
         "设置", "成就", "P%d 操作",
@@ -569,6 +662,15 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "亮度",
         "调暗（低于 0）或调亮（高于 0）画面的中间色调；黑色和白色保持不变。0：游戏原本的画面。立即生效。",
+        // majistic-nx (Stage 8.1)
+        "鸣谢",
+        "FPS / 帧时间显示",
+        "在左上角显示实时帧率 (FPS) 与帧时间 (ms)。立即生效。",
+        "退出游戏",
+        "保存设置到 majin.toml 并安全退出游戏。再按一次确认。",
+        "按下以退出",
+        "再按一次确认",
+        "操作",
     },
     {  // Chinese (Traditional)
         "設定", "成就", "P%d 操作",
@@ -609,6 +711,15 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         // ssasr-nx (2026-11-28): T_BRIGHTNESS, H_BRIGHTNESS
         "亮度",
         "調暗（低於 0）或調亮（高於 0）畫面的中間色調；黑色和白色保持不變。0：遊戲原本的畫面。立即生效。",
+        // majistic-nx (Stage 8.1)
+        "致謝",
+        "FPS / 影格時間顯示",
+        "在左上角顯示即時影格率 (FPS) 與影格時間 (ms)。立即生效。",
+        "結束遊戲",
+        "將設定儲存至 majin.toml 並安全結束遊戲。再按一次確認。",
+        "按下以結束",
+        "再按一次確認",
+        "操作",
     },
 };
 
