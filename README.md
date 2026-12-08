@@ -14,6 +14,7 @@ Built on [`ChanseyIsTheBest/renut_nx_ultimate_installer`](https://github.com/Cha
    - All 711 disc shader containers are extracted from your copy (`default.xex`, `HexaEngineXbox.knl`, `start.pak`, `eff.pak`, `static.pak`), translated to `deko3d_glsl.bin`, and precompiled with `uam` into `deko3d_shaders.bin` alongside the 25 runtime shaders carried by the NRO.
    - Generates `cache/vfs_index_game_root.bin` for fast first boot.
 4. Extract `majistic-nx.zip` to the root of your Nintendo Switch microSD card (`sdmc:/switch/majistic-nx/`).
+   - **Save backup note:** Your saves and achievements are stored inside `sdmc:/switch/majistic-nx/renut/` (and your settings in `majin.toml`). When updating or doing a clean reinstall, back up `renut/` (or keep it in place — the generated zip does not overwrite `renut/` or `majin.toml`).
 5. In **Sphaira**, select `majistic-nx`, press **X** → **Install Forwarder**, ensure **Address Space** is set to **39-bit**, create the forwarder, and launch from the Switch Home Screen.
 6. Hold **`L + R + (-)`** in-game to open the Quick Menu (`Settings | Achievements | Controls | Credits`).
 

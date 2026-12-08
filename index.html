@@ -128,14 +128,21 @@
   <section>
     <h2><span class="n">4. </span>Copy it to the Switch</h2>
     <ol>
-      <li>If you have an older version, delete its <code>switch/<span data-game="package"></span>/</code> shaders/cache
-        first or replace all files cleanly when extracting.</li>
-      <li>Extract the zip to the root of the SD card: it makes <code>switch/<span data-game="package"></span>/</code>.</li>
+      <li><strong>Updating an older version?</strong> Back up <code>switch/<span data-game="package"></span>/renut/</code>
+        (your saves and achievements) and <code>majin.toml</code> (your settings) first — <strong>do not delete the
+        entire <code>switch/<span data-game="package"></span>/</code> folder</strong> without backing up
+        <code>renut/</code>. You can safely extract the new zip over the existing folder (it does not include
+        <code>renut/</code> or <code>majin.toml</code>), or delete everything except <code>renut/</code> and
+        <code>majin.toml</code> before extracting.</li>
+      <li>Extract the zip to the root of the SD card: it creates <code>switch/<span data-game="package"></span>/</code>.</li>
       <li>In <strong>Sphaira</strong>, find the game, press X to open Options and choose <strong>Install Forwarder</strong>.
         Make sure <strong>Address Space</strong> is set to <strong>39-bit</strong>, choose <strong>Create Forwarder</strong>,
         then start the game from the Home Screen.</li>
       <li data-text="settings"></li>
     </ol>
+    <p class="note"><strong>Save data location on SD card:</strong>
+      <code>sdmc:/switch/<span data-game="package"></span>/renut/</code> (save slots under
+      <code>renut/B13EBABEBABEBABE/4E4D0816/</code> and achievements under <code>renut/achievements/</code>).</p>
   </section>
   <footer>
     <p>Port repository: <a href="https://github.com/kelvynzucco/majistic-nx" style="color:var(--accent)">kelvynzucco/majistic-nx</a>
