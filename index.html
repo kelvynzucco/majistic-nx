@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>majistic-nx web installer</title>
-  <meta name="description" content="Builds the Nintendo Switch package of Majin and the Forsaken Kingdom (majistic-nx) from your own copy of the game, locally in your browser.">
+  <meta name="description" content="Builds the Nintendo Switch package of Majin and the Forsaken Kingdom (majistic-nx) locally from your Xbox 360 copy.">
   <link rel="icon" href="./icon.png">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -78,10 +78,10 @@
         @apply text-rose-400 font-semibold;
       }
       .option-card {
-        @apply flex items-start gap-3.5 rounded-xl border border-emerald-400/15 bg-black/30 p-4 text-sm text-emerald-100/80 transition-colors hover:border-emerald-400/30 cursor-pointer;
+        @apply flex items-center gap-3.5 rounded-xl border border-emerald-400/15 bg-black/30 p-4 text-sm text-emerald-100/80 transition-colors hover:border-emerald-400/30 cursor-pointer;
       }
       .option-card input[type="checkbox"] {
-        @apply mt-0.5 h-4 w-4 shrink-0 rounded border-emerald-500/50 bg-forest-950 accent-emerald-400 cursor-pointer;
+        @apply h-4 w-4 shrink-0 rounded border-emerald-500/50 bg-forest-950 accent-emerald-400 cursor-pointer;
       }
       .coverage-group {
         @apply ml-0 sm:ml-6 flex flex-col gap-2.5 rounded-xl border border-emerald-400/10 bg-black/25 p-4 text-sm text-emerald-100/80;
@@ -162,15 +162,14 @@
 
       <p class="mt-2.5 max-w-lg text-sm sm:text-base text-emerald-100/75" data-i18n-html="heroLead">
         Turns your Xbox 360 copy of <strong>Majin and the Forsaken Kingdom</strong> into a
-        ready-to-copy <strong>Nintendo Switch</strong> package. Runs 100% in your browser.
+        ready-to-copy <strong>Nintendo Switch</strong> package.
       </p>
 
       <span id="version" hidden></span>
 
       <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs font-semibold">
         <span class="rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-amber-300">PAL 0.0.0.3 · 67BD87EF</span>
-        <span class="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1 text-emerald-300" data-i18n="badgePack">6-File Fast Package</span>
-        <span class="rounded-full border border-emerald-400/15 bg-white/5 px-3 py-1 text-emerald-200/80" data-i18n="badgeLocal">100% Local</span>
+        <span class="rounded-full border border-emerald-400/15 bg-white/5 px-3 py-1 text-emerald-200/80" data-i18n="badgeLocal">Local Build</span>
       </div>
     </header>
 
@@ -183,8 +182,7 @@
           <span data-i18n="step1Title">Choose your game</span>
         </h2>
         <p class="mb-5 text-sm text-emerald-100/70" data-i18n-html="step1Desc">
-          Your Xbox 360 copy of <strong>Majin and the Forsaken Kingdom (European / PAL 0.0.0.3, Media ID 67BD87EF)</strong>
-          as an <code>.iso</code> disc image or extracted folder (<code>default.xex</code> + <code>finalizedXBox360/</code>).
+          Select your <strong>PAL 0.0.0.3</strong> (<code>67BD87EF</code>) Xbox 360 <code>.iso</code> or extracted folder (<code>default.xex</code> + <code>finalizedXBox360/</code>).
         </p>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -193,13 +191,13 @@
               <circle cx="12" cy="12" r="9"></circle>
               <circle cx="12" cy="12" r="2.5"></circle>
             </svg>
-            <span data-i18n="btnIso">Choose disc (.iso)</span>
+            <span data-i18n="btnIso">Choose .iso</span>
           </label>
           <label class="picker-btn" for="folder">
             <svg class="h-5 w-5 text-amber-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"></path>
             </svg>
-            <span data-i18n="btnFolder">Choose extracted folder</span>
+            <span data-i18n="btnFolder">Choose folder</span>
           </label>
         </div>
 
@@ -252,18 +250,17 @@
       <section class="step-card">
         <h2 class="step-title">
           <span class="n">2. </span>
-          <span data-i18n="step2Title">Create the package</span>
+          <span data-i18n="step2Title">Create package</span>
         </h2>
         <p class="mb-4 text-sm text-emerald-100/70" data-i18n-html="step2Desc">
-          Packs the <code>.nro</code>, shaders, and all game data into <strong>6 files</strong> (using <code>game_root.vfs</code>) for fast USB/SD copying.
+          Packs the <code>.nro</code>, shaders, and game data into <strong>6 files</strong>.
         </p>
 
         <div class="space-y-3 mb-5">
           <label class="option-card" id="compile-row">
             <input id="compile" type="checkbox" checked>
             <span class="leading-snug" data-i18n-html="compileLabel">
-              <strong class="block text-emerald-50 mb-0.5">Precompile shaders here (recommended)</strong>
-              Prevents in-game compile stutter. Untick to let the Switch compile shaders as you play.
+              <strong class="text-emerald-50">Precompile shaders (recommended)</strong>
             </span>
           </label>
 
@@ -292,7 +289,7 @@
 
         <button id="create" class="primary-btn" disabled>Create majistic-nx.zip</button>
         <p class="mt-2.5 text-center text-xs text-emerald-100/60" data-i18n="createNote">
-          Streams ~2.44 GB directly to your downloads. Keep this tab open until finished.
+          Downloads ~2.44 GB. Keep this tab open until finished.
         </p>
 
         <progress id="bar" class="mt-4" max="1" value="0" hidden></progress>
@@ -308,29 +305,29 @@
       <section class="step-card">
         <h2 class="step-title">
           <span class="n">3. </span>
-          <span data-i18n="step3Title">Install on your Switch</span>
+          <span data-i18n="step3Title">Install on Switch</span>
         </h2>
 
         <ol class="mt-4 space-y-3">
           <li class="flex gap-3 rounded-xl border border-emerald-400/10 bg-black/25 p-3.5 text-sm text-emerald-100/85">
             <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-300">1</span>
             <div data-i18n-html="inst1">
-              <strong>Extract to SD card root:</strong> creates <code>sdmc:/switch/majistic-nx/</code> (6 files total).
+              <strong>Extract to SD card root:</strong> creates <code>sdmc:/switch/majistic-nx/</code>.
             </div>
           </li>
 
           <li class="flex gap-3 rounded-xl border border-emerald-400/10 bg-black/25 p-3.5 text-sm text-emerald-100/85">
             <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-300">2</span>
             <div data-i18n-html="inst2">
-              <strong>Create a 39-bit Forwarder in Sphaira:</strong> select <strong>majistic-nx</strong> → press <strong>X</strong> →
-              <strong>Install Forwarder</strong> → set <strong>Address Space: 39-bit</strong> → <strong>Create Forwarder</strong>.
+              <strong>Create a 39-bit Forwarder (Sphaira):</strong> select <strong>majistic-nx</strong> → <strong>X</strong> →
+              <strong>Install Forwarder</strong> → <strong>Address Space: 39-bit</strong> → <strong>Create Forwarder</strong>.
             </div>
           </li>
 
           <li class="flex gap-3 rounded-xl border border-emerald-400/10 bg-black/25 p-3.5 text-sm text-emerald-100/85">
             <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-300">3</span>
             <div data-i18n-html="inst3">
-              <strong>Launch from Home Screen:</strong> <code>majin.toml</code> is created on first launch. Hold <code>L+R+(-)</code> in-game to open the Quick Menu.
+              <strong>Launch from Home Screen:</strong> hold <code>L+R+(-)</code> in-game for the Quick Menu.
             </div>
           </li>
         </ol>
@@ -343,13 +340,13 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"></path>
           </svg>
           <div class="space-y-1.5 text-xs sm:text-sm leading-relaxed text-amber-100/85">
-            <p class="font-bold text-amber-300" data-i18n="backupTitle">Updating an older version? Don't lose your save!</p>
+            <p class="font-bold text-amber-300" data-i18n="backupTitle">Updating? Keep your saves</p>
             <p data-i18n-html="backupBody1">
-              Saves live in <code>switch/majistic-nx/renut/</code> and settings in <code>majin.toml</code>.
-              <strong>Back up <code>renut/</code></strong> before wiping the folder, or simply extract the new zip over it.
+              Saves are in <code>renut/</code> and settings in <code>majin.toml</code>.
+              <strong>Back up <code>renut/</code></strong> before deleting the folder, or extract the new zip over it.
             </p>
             <p class="text-amber-100/70" data-i18n-html="backupBody2">
-              Upgrading from loose files? You can safely delete the old <code>game_root/finalizedXBox360/</code> folder to free 2.3 GB.
+              Upgrading from an older build? Delete <code>game_root/finalizedXBox360/</code> to free 2.3 GB.
             </p>
           </div>
         </div>
@@ -381,51 +378,49 @@
         en: {
           htmlLang: 'en',
           heroSuffix: ' Installer',
-          heroLead: 'Turns your Xbox 360 copy of <strong>Majin and the Forsaken Kingdom</strong> into a ready-to-copy <strong>Nintendo Switch</strong> package. Runs 100% in your browser.',
-          badgePack: '6-File Fast Package',
-          badgeLocal: '100% Local',
+          heroLead: 'Turns your Xbox 360 copy of <strong>Majin and the Forsaken Kingdom</strong> into a ready-to-copy <strong>Nintendo Switch</strong> package.',
+          badgeLocal: 'Local Build',
           step1Title: 'Choose your game',
-          step1Desc: 'Your Xbox 360 copy of <strong>Majin and the Forsaken Kingdom (European / PAL 0.0.0.3, Media ID 67BD87EF)</strong> as an <code>.iso</code> disc image or extracted folder (<code>default.xex</code> + <code>finalizedXBox360/</code>).',
-          btnIso: 'Choose disc (.iso)',
-          btnFolder: 'Choose extracted folder',
+          step1Desc: 'Select your <strong>PAL 0.0.0.3</strong> (<code>67BD87EF</code>) Xbox 360 <code>.iso</code> or extracted folder (<code>default.xex</code> + <code>finalizedXBox360/</code>).',
+          btnIso: 'Choose .iso',
+          btnFolder: 'Choose folder',
           chosenEmpty: 'Nothing chosen yet.',
-          step2Title: 'Create the package',
-          step2Desc: 'Packs the <code>.nro</code>, shaders, and all game data into <strong>6 files</strong> (using <code>game_root.vfs</code>) for fast USB/SD copying.',
-          compileLabel: '<strong class="block text-emerald-50 mb-0.5">Precompile shaders here (recommended)</strong>Prevents in-game compile stutter. Untick to let the Switch compile shaders as you play.',
+          step2Title: 'Create package',
+          step2Desc: 'Packs the <code>.nro</code>, shaders, and game data into <strong>6 files</strong>.',
+          compileLabel: '<strong class="text-emerald-50">Precompile shaders (recommended)</strong>',
           createBtn: 'Create majistic-nx.zip',
-          createNote: 'Streams ~2.44 GB directly to your downloads. Keep this tab open until finished.',
-          step3Title: 'Install on your Switch',
-          inst1: '<strong>Extract to SD card root:</strong> creates <code>sdmc:/switch/majistic-nx/</code> (6 files total).',
-          inst2: '<strong>Create a 39-bit Forwarder in Sphaira:</strong> select <strong>majistic-nx</strong> → press <strong>X</strong> → <strong>Install Forwarder</strong> → set <strong>Address Space: 39-bit</strong> → <strong>Create Forwarder</strong>.',
-          inst3: '<strong>Launch from Home Screen:</strong> <code>majin.toml</code> is created on first launch. Hold <code>L+R+(-)</code> in-game to open the Quick Menu.',
-          backupTitle: "Updating an older version? Don't lose your save!",
-          backupBody1: 'Saves live in <code>switch/majistic-nx/renut/</code> and settings in <code>majin.toml</code>. <strong>Back up <code>renut/</code></strong> before wiping the folder, or simply extract the new zip over it.',
-          backupBody2: 'Upgrading from loose files? You can safely delete the old <code>game_root/finalizedXBox360/</code> folder to free 2.3 GB.',
+          createNote: 'Downloads ~2.44 GB. Keep this tab open until finished.',
+          step3Title: 'Install on Switch',
+          inst1: '<strong>Extract to SD card root:</strong> creates <code>sdmc:/switch/majistic-nx/</code>.',
+          inst2: '<strong>Create a 39-bit Forwarder (Sphaira):</strong> select <strong>majistic-nx</strong> → <strong>X</strong> → <strong>Install Forwarder</strong> → <strong>Address Space: 39-bit</strong> → <strong>Create Forwarder</strong>.',
+          inst3: '<strong>Launch from Home Screen:</strong> hold <code>L+R+(-)</code> in-game for the Quick Menu.',
+          backupTitle: 'Updating? Keep your saves',
+          backupBody1: 'Saves are in <code>renut/</code> and settings in <code>majin.toml</code>. <strong>Back up <code>renut/</code></strong> before deleting the folder, or extract the new zip over it.',
+          backupBody2: 'Upgrading from an older build? Delete <code>game_root/finalizedXBox360/</code> to free 2.3 GB.',
           footer: 'Majin and the Forsaken Kingdom is a trademark of Bandai Namco Entertainment / Game Republic. Nintendo Switch is a trademark of Nintendo. Xbox 360 is a trademark of Microsoft. Not affiliated with or endorsed by any of them.',
         },
         pt: {
           htmlLang: 'pt-BR',
           heroSuffix: ' Instalador',
-          heroLead: 'Transforma a sua cópia de Xbox 360 de <strong>Majin and the Forsaken Kingdom</strong> em um pacote pronto para o <strong>Nintendo Switch</strong>. Roda 100% no navegador.',
-          badgePack: 'Pacote Rápido (6 Arquivos)',
-          badgeLocal: '100% Local',
-          step1Title: 'Escolha o seu jogo',
-          step1Desc: 'Sua cópia de Xbox 360 de <strong>Majin and the Forsaken Kingdom (Europeia / PAL 0.0.0.3, Media ID 67BD87EF)</strong> em imagem <code>.iso</code> ou pasta extraída (<code>default.xex</code> + <code>finalizedXBox360/</code>).',
-          btnIso: 'Escolher disco (.iso)',
-          btnFolder: 'Escolher pasta extraída',
+          heroLead: 'Transforma sua cópia de Xbox 360 de <strong>Majin and the Forsaken Kingdom</strong> em um pacote pronto para o <strong>Nintendo Switch</strong>.',
+          badgeLocal: 'Compilação Local',
+          step1Title: 'Escolha o jogo',
+          step1Desc: 'Selecione o <code>.iso</code> ou a pasta extraída (<code>default.xex</code> + <code>finalizedXBox360/</code>) da versão <strong>PAL 0.0.0.3</strong> (<code>67BD87EF</code>).',
+          btnIso: 'Escolher .iso',
+          btnFolder: 'Escolher pasta',
           chosenEmpty: 'Nenhum arquivo selecionado.',
-          step2Title: 'Gerar o pacote',
-          step2Desc: 'Empacota o <code>.nro</code>, shaders e todos os dados do jogo em apenas <strong>6 arquivos</strong> (usando <code>game_root.vfs</code>) para uma cópia rápida via USB/SD.',
-          compileLabel: '<strong class="block text-emerald-50 mb-0.5">Pré-compilar shaders aqui (recomendado)</strong>Evita engasgos durante o jogo. Desmarque se quiser deixar o Switch compilar enquanto joga.',
+          step2Title: 'Gerar pacote',
+          step2Desc: 'Empacota o <code>.nro</code>, shaders e dados do jogo em <strong>6 arquivos</strong>.',
+          compileLabel: '<strong class="text-emerald-50">Pré-compilar shaders (recomendado)</strong>',
           createBtn: 'Gerar majistic-nx.zip',
-          createNote: 'O download de ~2,44 GB é feito direto para o seu PC. Mantenha esta aba aberta até concluir.',
+          createNote: 'Download de ~2,44 GB. Mantenha esta aba aberta até concluir.',
           step3Title: 'Instalar no Switch',
-          inst1: '<strong>Extraia na raiz do cartão SD:</strong> cria a pasta <code>sdmc:/switch/majistic-nx/</code> (apenas 6 arquivos).',
-          inst2: '<strong>Crie um Forwarder 39-bit no Sphaira:</strong> selecione <strong>majistic-nx</strong> → aperte <strong>X</strong> → <strong>Install Forwarder</strong> → marque <strong>Address Space: 39-bit</strong> → <strong>Create Forwarder</strong>.',
-          inst3: '<strong>Abra pela tela inicial do Switch:</strong> o arquivo <code>majin.toml</code> é criado no primeiro uso. Segure <code>L+R+(-)</code> no jogo para abrir o Menu Rápido.',
-          backupTitle: 'Atualizando uma versão antiga? Não perca o seu save!',
-          backupBody1: 'Seus saves ficam em <code>switch/majistic-nx/renut/</code> e as configurações em <code>majin.toml</code>. <strong>Faça backup da pasta <code>renut/</code></strong> antes de apagar a pasta, ou apenas extraia o novo zip por cima.',
-          backupBody2: 'Vindo da versão antiga com arquivos soltos? Você pode apagar a pasta antiga <code>game_root/finalizedXBox360/</code> para liberar 2,3 GB.',
+          inst1: '<strong>Extraia na raiz do cartão SD:</strong> cria <code>sdmc:/switch/majistic-nx/</code>.',
+          inst2: '<strong>Crie um Forwarder 39-bit (Sphaira):</strong> selecione <strong>majistic-nx</strong> → <strong>X</strong> → <strong>Install Forwarder</strong> → <strong>Address Space: 39-bit</strong> → <strong>Create Forwarder</strong>.',
+          inst3: '<strong>Abra pela tela inicial:</strong> segure <code>L+R+(-)</code> no jogo para abrir o Menu Rápido.',
+          backupTitle: 'Atualizando? Proteja seus saves',
+          backupBody1: 'Saves ficam em <code>renut/</code> e configurações em <code>majin.toml</code>. <strong>Faça backup de <code>renut/</code></strong> antes de apagar a pasta, ou extraia o novo zip por cima.',
+          backupBody2: 'Vindo de versão antiga? Apague <code>game_root/finalizedXBox360/</code> para liberar 2,3 GB.',
           footer: 'Majin and the Forsaken Kingdom é marca registrada da Bandai Namco Entertainment / Game Republic. Nintendo Switch é marca registrada da Nintendo. Xbox 360 é marca registrada da Microsoft. Projeto independente sem afiliação.',
         },
       };
