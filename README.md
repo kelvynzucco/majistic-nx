@@ -1,4 +1,4 @@
-# majistic-nx-installer
+# Majistic NX Web Installer (`gh-pages` branch)
 
 Clean-room browser-based Nintendo Switch package installer for **[Majistic NX](https://github.com/kelvynzucco/majistic-nx)** (*Majin and the Forsaken Kingdom*, Xbox 360 **European / PAL `0.0.0.3`**, Media ID `67BD87EF`).
 
@@ -7,7 +7,7 @@ Built on [`ChanseyIsTheBest/renut_nx_ultimate_installer`](https://github.com/Cha
 ## How to Use
 
 1. Open the hosted installer page in **Chrome, Edge, or Firefox**:
-   `https://kelvynzucco.github.io/majistic-nx-installer/`
+   `https://kelvynzucco.github.io/majistic-nx/`
 2. Select your own Xbox 360 **`.iso`** disc image of *Majin and the Forsaken Kingdom* (**European / PAL `0.0.0.3`**) — or the extracted folder containing `default.xex` and `finalizedXBox360/`.
 3. Keep **"Compile the shaders for the Switch here"** checked (recommended) and click **`Create majistic-nx.zip`**.
    - Everything runs 100% locally inside your browser (nothing is uploaded).
