@@ -5,10 +5,10 @@
 [![Target Platform](https://img.shields.io/badge/Platform-Nintendo%20Switch%20(Horizon%20OS)-E60012.svg)]()
 [![Renderer](https://img.shields.io/badge/Graphics-reNut%20%2B%20plume%20%2B%20deko3d-0078D6.svg)]()
 [![Performance Target](https://img.shields.io/badge/Target-Stable%2030%20FPS%20%40%20Stock%20Clocks-2EA44F.svg)]()
-[![Status](https://img.shields.io/badge/Status-Architecture%20%26%20Pre--Planning-orange.svg)]()
+[![Web Installer](https://img.shields.io/badge/Web%20Installer-Live%20on%20GitHub%20Pages-4ade80.svg)](https://kelvynzucco.github.io/majistic-nx/)
 
-> [!NOTE]
-> **PRE-PLANNING STAGE:** This repository currently holds the architectural blueprint and engineering guidelines for the Nintendo Switch fork of [Majistic Recomp](https://github.com/kelvynzucco/majistic-recomp). Detailed implementation planning and bring-up will follow this specification.
+> [!TIP]
+> **Clean-Room Web Installer:** Build your Nintendo Switch package directly in your browser from your own **European / PAL `0.0.0.3`** Xbox 360 `.iso` (or extracted folder) at **[https://kelvynzucco.github.io/majistic-nx/](https://kelvynzucco.github.io/majistic-nx/)** (hosted on this repository's `gh-pages` branch). Nothing is uploaded — all extraction and shader compilation run strictly locally in your browser.
 
 ---
 
