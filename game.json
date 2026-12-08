@@ -1,0 +1,26 @@
+{
+  "title": "Majin and the Forsaken Kingdom",
+  "package": "majistic-nx",
+  "nro": "majistic-nx.nro",
+  "shaders": true,
+  "asis": [
+    ".*"
+  ],
+  "min_pack_size": 4096,
+  "skip": [
+    "\\$SystemUpdate/.*",
+    "\\$TitleUpdate/.*",
+    "nxeart",
+    "AvatarAssetPack"
+  ],
+  "needs": [
+    "finalizedXBox360/system/HexaEngineXbox\\.knl",
+    "finalizedXBox360/KB/package/static\\.pak"
+  ],
+  "dlc": false,
+  "texts": {
+    "game": "Your Xbox 360 copy of <strong>Majin and the Forsaken Kingdom (European / PAL 0.0.0.3, Media ID 67BD87EF)</strong> as an <code>.iso</code> disc image, or the folder it was extracted to (containing <code>default.xex</code> and <code>finalizedXBox360/</code>).",
+    "settings": "The game writes its settings file, <code>majin.toml</code>, on first launch. Hold <code>L+R+(-)</code> in-game to open the Quick Menu.",
+    "footer": "Majin and the Forsaken Kingdom is a trademark of Bandai Namco Entertainment / Game Republic. Nintendo Switch is a trademark of Nintendo. Xbox 360 is a trademark of Microsoft. Not affiliated with or endorsed by any of them."
+  }
+}
