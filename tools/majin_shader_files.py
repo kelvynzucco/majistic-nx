@@ -18,6 +18,8 @@ Usage:
       --dumps app/out/pc/shader_capture --out out/renut_shader_dump [--scan-all]
 """
 import argparse
+import hashlib
+import json
 import os
 import re
 import struct
@@ -38,9 +40,9 @@ KNOWN_REL_PATHS = (
 )
 
 
-def extract_containers(data, aligned=False):
-    """Find and hash every valid Xenos shader container in a byte buffer."""
-    found = {}
+def extract_containers_with_offsets(data, aligned=False):
+    """Find every valid Xenos shader container in a byte buffer, returning (name, blob, offset)."""
+    found = []
     for h in rsd.find_shader_headers(data, aligned=aligned):
         virt, phys = struct.unpack_from(">II", data, h + 4)
         blob = data[h:h + virt + phys]
@@ -48,8 +50,13 @@ def extract_containers(data, aligned=False):
             continue
         kind = "vs" if struct.unpack_from(">I", data, h)[0] & 1 else "ps"
         name = f"{kind}_{xxhash.xxh3_64_hexdigest(blob)}.bin"
-        found[name] = blob
+        found.append((name, blob, h))
     return found
+
+
+def extract_containers(data, aligned=False):
+    """Find and hash every valid Xenos shader container in a byte buffer."""
+    return {name: blob for name, blob, _ in extract_containers_with_offsets(data, aligned=aligned)}
 
 
 def decompress_entry(chunk):
@@ -76,8 +83,13 @@ def decompress_entry(chunk):
     return b"".join(parts)
 
 
-def scan_archive_bytes(data):
-    """Parse a big-endian .pak/.knl buffer and extract all Xenos shader containers inside."""
+def scan_archive_bytes(data, rel_file=None, parent_steps=None, out_records=None):
+    """Parse a big-endian .pak/.knl buffer and extract all Xenos shader containers inside.
+
+    When out_records is a list and rel_file is set, appends installer-compatible source records
+    using codec 'raw' (uncompressed top-level), 'majin_pak' (compressed top-level entry), or
+    'majin_pak_nested' (nested .pak chain with explicit steps).
+    """
     if len(data) < 0x90 or data[:4] not in PAK_MAGICS:
         return {}
     tbl_sz, count = struct.unpack_from(">II", data, 0x80)
@@ -85,9 +97,11 @@ def scan_archive_bytes(data):
         return {}
     pos = 0x88 + tbl_sz
     shaders = {}
+    steps_prefix = list(parent_steps) if parent_steps else []
     for i in range(count):
         rec = 0x88 + i * 0x120
         comp_sz, _uncomp_sz, is_comp, _ = struct.unpack_from(">IIII", data, rec + 0x110)
+        entry_pos = pos
         if pos + comp_sz > len(data):
             break
         chunk = data[pos:pos + comp_sz]
@@ -101,10 +115,44 @@ def scan_archive_bytes(data):
                 continue
         else:
             payload = chunk
+        cur_steps = steps_prefix + [{"offset": entry_pos, "stored": comp_sz, "compressed": bool(is_comp)}]
         if payload[:4] in PAK_MAGICS:
-            shaders.update(scan_archive_bytes(payload))
+            shaders.update(scan_archive_bytes(payload, rel_file=rel_file, parent_steps=cur_steps, out_records=out_records))
         elif b"\x10\x2a\x11" in payload or b"\x10\x2a\x10" in payload or b"\x10\x2a\x0e" in payload:
-            shaders.update(extract_containers(payload, aligned=False))
+            hits = extract_containers_with_offsets(payload, aligned=False)
+            for name, blob, _off in hits:
+                shaders[name] = blob
+            if hits and out_records is not None and rel_file is not None:
+                containers = [
+                    {
+                        "name": name[:-4],
+                        "at": off,
+                        "length": len(blob),
+                        "sha256": hashlib.sha256(blob).hexdigest(),
+                    }
+                    for name, blob, off in hits
+                ]
+                if len(cur_steps) == 1:
+                    out_records.append({
+                        "file": rel_file,
+                        "offset": entry_pos,
+                        "stored": comp_sz,
+                        "size": len(payload),
+                        "codec": "majin_pak" if is_comp else "raw",
+                        "containers": containers,
+                    })
+                else:
+                    # Top-level slice is cur_steps[0]; nested sub-steps decode inside it.
+                    top = cur_steps[0]
+                    out_records.append({
+                        "file": rel_file,
+                        "offset": top["offset"],
+                        "stored": top["stored"],
+                        "size": len(payload),
+                        "codec": "majin_pak_nested",
+                        "steps": [{"compressed": top["compressed"]}] + cur_steps[1:],
+                        "containers": containers,
+                    })
     return shaders
 
 
@@ -148,6 +196,7 @@ def main():
     ap.add_argument("--dumps", nargs="*", default=[], help="Optional runtime shader_capture directories")
     ap.add_argument("--out", required=True, help="Output directory (out/renut_shader_dump)")
     ap.add_argument("--scan-all", action="store_true", help="Scan every .knl/.pak file in the game tree")
+    ap.add_argument("--write-records", default="", help="Write installer-compatible shader records JSON (files + nro_shaders)")
     args = ap.parse_args()
 
     os.makedirs(args.out, exist_ok=True)
@@ -160,13 +209,16 @@ def main():
     print(f"majin_shader_files: image ({args.image}): {len(img_shaders)} containers")
 
     # 2. Game .knl/.pak archives
-    content_root = resolve_content_root(args.game)
+    game_root = os.path.abspath(args.game)
+    content_root = resolve_content_root(game_root)
     archives = collect_archive_paths(content_root, args.scan_all)
     if not archives:
         sys.exit(f"majin_shader_files: no .knl/.pak archives found under {content_root}")
+    raw_records = [] if args.write_records else None
     for path in archives:
+        rel_from_game = os.path.relpath(path, game_root).replace("\\", "/")
         with open(path, "rb") as f:
-            found = scan_archive_bytes(f.read())
+            found = scan_archive_bytes(f.read(), rel_file=rel_from_game, out_records=raw_records)
         if found:
             before = len(all_static)
             all_static.update(found)
@@ -185,6 +237,53 @@ def main():
                 with open(os.path.join(folder, name), "rb") as f:
                     runtime_only[name] = f.read()
     written_rt = write_new(args.out, runtime_only)
+
+    # Also detect any runtime-only shaders already sitting in args.out (not in image or archives)
+    out_runtime = sorted(
+        n[:-4].lower()
+        for n in os.listdir(args.out)
+        if re.fullmatch(r"(vs|ps)_[0-9a-f]{16}\.bin", n) and n not in all_static
+    )
+
+    if args.write_records:
+        # Deduplicate records: keep only containers that live in out/renut_shader_dump and are not already in default.xex.
+        dump_names = {
+            n[:-4].lower()
+            for n in os.listdir(args.out)
+            if re.fullmatch(r"(vs|ps)_[0-9a-f]{16}\.bin", n)
+        }
+        image_names = {n[:-4].lower() for n in img_shaders}
+        seen_names = set(image_names)
+        trimmed_records = []
+        for r in raw_records:
+            kept_c = []
+            for c in r["containers"]:
+                cname = c["name"].lower()
+                if cname in dump_names and cname not in seen_names:
+                    seen_names.add(cname)
+                    kept_c.append({"at": c["at"], "length": c["length"], "sha256": c["sha256"]})
+            if kept_c:
+                rec_out = {k: v for k, v in r.items() if k != "containers"}
+                rec_out["containers"] = kept_c
+                trimmed_records.append(rec_out)
+        doc = {
+            "image_sha256": sorted({hashlib.sha256(b).hexdigest() for b in img_shaders.values()}),
+            "files": trimmed_records,
+            "nro_shaders": {"runtime_d3dx": out_runtime} if out_runtime else {},
+        }
+        os.makedirs(os.path.dirname(os.path.abspath(args.write_records)), exist_ok=True)
+        with open(args.write_records, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(doc, f, indent=2)
+            f.write("\n")
+        codecs = {}
+        for r in trimmed_records:
+            codecs[r["codec"]] = codecs.get(r["codec"], 0) + 1
+        rec_shaders = sum(len(r["containers"]) for r in trimmed_records)
+        print(
+            f"majin_shader_files: wrote {args.write_records} — {len(img_shaders)} in image, "
+            f"{rec_shaders} in {len(trimmed_records)} file records ({codecs}), "
+            f"{len(out_runtime)} runtime nro_shaders"
+        )
 
     total = len([n for n in os.listdir(args.out) if n.endswith(".bin")])
     vs_n = len([n for n in os.listdir(args.out) if n.startswith("vs_") and n.endswith(".bin")])
