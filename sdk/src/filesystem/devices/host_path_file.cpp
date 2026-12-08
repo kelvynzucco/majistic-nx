@@ -632,6 +632,51 @@ StatsRanges ReadStatsRanges() {
   return e;
 }
 
+uint32_t SharedRangeCacheId(const std::string& path) {
+  if (REXCVAR_GET(masseffect_io_ranges_mb) <= 0) {
+    return 0;
+  }
+  return IdOfPath(path);
+}
+
+bool SharedRangeCacheEligible(size_t request) {
+  return EligibleRange(request);
+}
+
+bool SharedRangeCacheLookup(uint32_t id, uint64_t offset, size_t request,
+                            std::span<uint8_t> out, size_t* out_bytes) {
+  if (!id || request == 0) {
+    return false;
+  }
+  auto hit = SearchRange(id, offset, uint32_t(request));
+  if (!hit) {
+    return false;
+  }
+  const size_t n = std::min(out.size(), hit->size());
+  std::memcpy(out.data(), hit->data(), n);
+  if (out_bytes) {
+    *out_bytes = n;
+  }
+  g_ranges_hits.fetch_add(1, std::memory_order_relaxed);
+  g_ranges_bytes_ram.fetch_add(n, std::memory_order_relaxed);
+  return true;
+}
+
+void SharedRangeCacheStore(uint32_t id, uint64_t offset, size_t request,
+                           const uint8_t* data, size_t bytes) {
+  if (!id || !data || !bytes) {
+    return;
+  }
+  g_ranges_failures.fetch_add(1, std::memory_order_relaxed);
+  g_ranges_bytes_disk.fetch_add(bytes, std::memory_order_relaxed);
+  SaveRange(id, offset, uint32_t(request), data, bytes);
+}
+
+size_t SharedIoChunkBytes() {
+  const int32_t chunk_mb = REXCVAR_GET(masseffect_io_chunk_mb);
+  return chunk_mb > 0 ? static_cast<size_t>(chunk_mb) * 1024u * 1024u : 0;
+}
+
 StatsWindow ReadStatsWindow() {
   StatsWindow e;
   e.hits = g_hits.load(std::memory_order_relaxed);

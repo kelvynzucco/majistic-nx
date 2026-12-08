@@ -78,6 +78,16 @@ StatsRanges ReadStatsRanges();
 // is short (the cache is up to masseffect_io_ranges_mb of heap: 64 MB). A dropped range is read from the SD again.
 uint64_t TrimRangeCache(uint64_t keep_bytes);
 
+// Shared accessors so read-only container devices (e.g. VfsPackDevice) participate in the exact
+// same masseffect_io_ranges_mb RAM cache, telemetry, and memory-governor trimming as HostPathFile.
+uint32_t SharedRangeCacheId(const std::string& path);
+bool SharedRangeCacheEligible(size_t request);
+bool SharedRangeCacheLookup(uint32_t id, uint64_t offset, size_t request,
+                            std::span<uint8_t> out, size_t* out_bytes);
+void SharedRangeCacheStore(uint32_t id, uint64_t offset, size_t request,
+                           const uint8_t* data, size_t bytes);
+size_t SharedIoChunkBytes();
+
 class HostPathFile : public File {
  public:
   HostPathFile(uint32_t file_access, HostPathEntry* entry,

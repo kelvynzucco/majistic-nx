@@ -102,7 +102,7 @@ No compiler or devkitPro toolchain is required to play on your Switch:
 ### 2. Clean-Room Shader Pipeline (`XenosRecomp` → `uam` DKSH) & Web Installer
 - **Zero copyrighted shader distribution:** The release Switch NRO (`-DBANJO_RENUT_RELEASE_SHADERS=ON`, `75.07 MB`) contains **zero disc shaders** and **zero SPIR-V** — only the 25 runtime-compiled Scaleform GFx / WMV shaders that do not exist in any disc file.
 - **Browser-side extraction & precompilation:** The unified installer on this repository's `gh-pages` branch extracts all 711 disc shader containers (`68` in `default.xex` + `643` across `93` `majin_pak` records in `HexaEngineXbox.knl`, `start.pak`, `eff.pak`, `static.pak`), translates them via `renut_hlsl.wasm` + `dxc_web.wasm` + `spirv_cross.wasm` + Pyodide passes into a `3 MB` zstd `deko3d_glsl.bin`, and compiles all **2,772 DKSH variants** with `uam.wasm`.
-- **Fast SD boot & I/O caching:** Generates `cache/vfs_index_game_root.bin` (`594 KB`) to skip folder scanning at launch, paired with a tuned `64 KB` floor / `64`-handle SD RAM range cache for Majin's 100 KB `.pak` stream reads.
+- **Fast Single-Container VFS & SD I/O Caching:** Packs all 11,309 disc assets into a single contiguous 512-byte sector-aligned `game_root/game_root.vfs` (`RXVFS001`, ~2.22 GiB) beside `game_root/default.xex` — reducing the Switch package to **6 files total** (~1 minute USB MTP transfer instead of ~20–30 minutes for 11,310 loose files) with instant ~14 ms TOC mount, pooled 4-handle Switch-safe I/O, shared 64 MB RAM range cache, and seamless backwards compatibility with extracted `finalizedXBox360/` folders.
 
 ### 3. HexaEngine Relief Hooks, Visual Tuning & Camera FOV Sync
 - **Post-Processing Gates (`majin_post_effects.cpp`):** Mid-assembly hooks in `SysKemumaki` (`sub_821A00E0`) provide live toggles for Depth of Field, Glare & Bloom (`Off` / `Low` / `Balanced` / `Full`), Bloom Star Streaks, Tyndall Sun God-Rays, Pause Distortion, and Tepeu Ambient Dust/Smoke (preserving Area 2 rain).
@@ -129,9 +129,9 @@ sdmc:/switch/majistic-nx/
 ├── deko3d_glsl.bin                # Locally generated zstd GLSL shader package (~3 MB)
 ├── deko3d_shaders.bin             # Locally precompiled Maxwell DKSH shader cache
 ├── pipeline_list.bin              # Recorded pipeline state keys for startup prebuild
-├── cache/
-│   └── vfs_index_game_root.bin    # Prebuilt VFS index (skips 11,310-file scan at boot)
-├── game_root/                     # Extracted PAL 0.0.0.3 disc files (default.xex + finalizedXBox360/)
+├── game_root/
+│   ├── default.xex                # PAL 0.0.0.3 Xbox 360 executable
+│   └── game_root.vfs              # Single contiguous RXVFS001 container (11,309 game files; loose finalizedXBox360/ also supported)
 ├── renut/                         # User save data & achievements (BACK UP BEFORE WIPING!)
 │   ├── B13EBABEBABEBABE/4E4D0816/ # Save slots (save00..02.dat + Headers)
 │   └── achievements/              # Unlocked achievements

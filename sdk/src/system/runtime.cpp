@@ -12,6 +12,7 @@
 #include <rex/chrono/clock.h>
 #include <rex/cvar.h>
 #include <rex/filesystem/devices/host_path_device.h>
+#include <rex/filesystem/devices/vfs_pack_device.h>
 #include <rex/filesystem/devices/null_device.h>
 #include <rex/filesystem/vfs.h>
 #include <rex/logging.h>
@@ -324,21 +325,35 @@ bool Runtime::SetupVfs() {
 
   // Mount game_data_root as \Device\Harddisk0\Partition1
   auto mount_path = "\\Device\\Harddisk0\\Partition1";
-  auto device = std::make_unique<rex::filesystem::HostPathDevice>(
-      mount_path, abs_game_root, !REXCVAR_GET(allow_game_relative_writes));
-  if (!device->Initialize()) {
-    REXSYS_ERROR("Runtime::SetupVfs: Failed to initialize host path device");
-    return false;
+#if defined(__SWITCH__)
+  // Port 203: register read-only root BEFORE opening device handles so VfsPackDevice gets
+  // independent fds per handle pool slot without the shared-writer mutex.
+  rex::filesystem::SetReadOnlyGameRoot(abs_game_root);
+#endif
+  std::unique_ptr<rex::filesystem::Device> device;
+  const auto vfs_pack_path = abs_game_root / "game_root.vfs";
+  std::error_code pack_ec;
+  if (std::filesystem::is_regular_file(vfs_pack_path, pack_ec)) {
+    device = std::make_unique<rex::filesystem::VfsPackDevice>(mount_path, abs_game_root,
+                                                              vfs_pack_path);
+    if (!device->Initialize()) {
+      REXSYS_ERROR("Runtime::SetupVfs: Failed to initialize VFS pack device: {}",
+                   vfs_pack_path.string());
+      return false;
+    }
+  } else {
+    device = std::make_unique<rex::filesystem::HostPathDevice>(
+        mount_path, abs_game_root, !REXCVAR_GET(allow_game_relative_writes));
+    if (!device->Initialize()) {
+      REXSYS_ERROR("Runtime::SetupVfs: Failed to initialize host path device");
+      return false;
+    }
   }
   if (!file_system_->RegisterDevice(std::move(device))) {
-    REXSYS_ERROR("Runtime::SetupVfs: Failed to register host path device");
+    REXSYS_ERROR("Runtime::SetupVfs: Failed to register game data device");
     return false;
   }
   REXSYS_DEBUG("  Mounted {} at {}", abs_game_root.string(), mount_path);
-#if defined(__SWITCH__)
-  // Port 203: the game's own files keep a descriptor per read-only handle (filesystem_shared_handles).
-  rex::filesystem::SetReadOnlyGameRoot(abs_game_root);
-#endif
 
   // Register symbolic links for game: and D:
   file_system_->RegisterSymbolicLink("game:", mount_path);

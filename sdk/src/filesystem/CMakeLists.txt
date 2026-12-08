@@ -17,6 +17,7 @@ add_library(rexfilesystem OBJECT
     devices/stfs_container_device.cpp
     devices/stfs_container_entry.cpp
     devices/stfs_container_file.cpp
+    devices/vfs_pack_device.cpp
     lz4_blocks.cpp
     opus_decoder.cpp  # rr6-nx (2026-11-21): NAME.opcm, raw PCM as Opus (base port 259)
     opus_pcm.cpp
