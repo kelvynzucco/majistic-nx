@@ -45,10 +45,10 @@
 
     @layer components {
       .step-card {
-        @apply relative rounded-2xl border border-emerald-400/15 bg-forest-900/80 p-6 sm:p-8 shadow-2xl shadow-black/40 backdrop-blur-md;
+        @apply relative rounded-2xl border border-emerald-400/15 bg-forest-900/80 p-6 sm:p-7 shadow-2xl shadow-black/40 backdrop-blur-md;
       }
       .step-title {
-        @apply flex items-center gap-3 text-lg sm:text-xl font-bold tracking-tight text-emerald-50 mb-1;
+        @apply flex items-center gap-3 text-lg sm:text-xl font-bold tracking-tight text-emerald-50 mb-2;
       }
       .step-title .n {
         @apply inline-flex h-8 min-w-[2rem] items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-2 text-sm font-extrabold text-emerald-300 tabular-nums shrink-0;
@@ -57,7 +57,7 @@
         @apply flex items-center justify-center gap-2.5 rounded-xl border border-emerald-400/25 bg-forest-800/80 px-4 py-3.5 text-sm sm:text-base font-semibold text-emerald-50 shadow-sm transition-all duration-150 cursor-pointer hover:border-emerald-400/60 hover:bg-emerald-800/40 active:scale-[0.99];
       }
       .primary-btn {
-        @apply inline-flex w-full sm:w-auto items-center justify-center gap-2.5 rounded-xl border border-emerald-400/60 bg-gradient-to-r from-emerald-600 to-emerald-500 px-7 py-3.5 text-base font-bold text-white shadow-lg shadow-emerald-950/60 transition-all duration-150 cursor-pointer hover:from-emerald-500 hover:to-emerald-400 hover:shadow-emerald-500/20 active:scale-[0.99] disabled:cursor-not-allowed disabled:border-emerald-900/60 disabled:bg-none disabled:bg-forest-850 disabled:text-emerald-200/35 disabled:shadow-none;
+        @apply flex w-full items-center justify-center gap-2.5 rounded-xl border border-emerald-400/60 bg-gradient-to-r from-emerald-600 to-emerald-500 px-6 py-4 text-base font-bold text-white shadow-lg shadow-emerald-950/60 transition-all duration-150 cursor-pointer hover:from-emerald-500 hover:to-emerald-400 hover:shadow-emerald-500/20 active:scale-[0.99] disabled:cursor-not-allowed disabled:border-emerald-900/60 disabled:bg-none disabled:bg-forest-850 disabled:text-emerald-200/35 disabled:shadow-none;
       }
       .detected {
         @apply mt-4 rounded-xl border border-emerald-400/20 bg-black/45 px-4 py-3 text-sm leading-relaxed text-emerald-100/90 break-words;
@@ -104,7 +104,7 @@
       appearance: none;
       -webkit-appearance: none;
       width: 100%;
-      height: 12px;
+      height: 10px;
       border-radius: 9999px;
       overflow: hidden;
       background: rgba(0, 0, 0, 0.55);
@@ -126,47 +126,47 @@
   </style>
 </head>
 <body class="min-h-screen text-emerald-50 antialiased selection:bg-emerald-500/30 selection:text-emerald-100">
-  <div class="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
+  <div class="mx-auto max-w-2xl px-4 py-10 sm:px-6 sm:py-12">
     <!-- Hero Header -->
-    <header class="mb-10 flex flex-col items-center text-center">
-      <div class="relative mb-5">
+    <header class="mb-9 flex flex-col items-center text-center">
+      <div class="relative mb-4">
         <div class="absolute -inset-2 rounded-3xl bg-gradient-to-tr from-emerald-500/25 via-amber-400/15 to-emerald-400/25 blur-xl"></div>
         <img
-          class="relative h-28 w-28 sm:h-32 sm:w-32 rounded-3xl border border-emerald-400/25 object-cover shadow-2xl shadow-black/70"
+          class="relative h-24 w-24 sm:h-28 sm:w-28 rounded-3xl border border-emerald-400/25 object-cover shadow-2xl shadow-black/70"
           src="./icon.png"
           alt="Majistic NX icon"
-          width="128"
-          height="128"
+          width="112"
+          height="112"
           onerror="this.parentElement.hidden = true"
         >
       </div>
 
       <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-white">
         <span data-game="package" class="bg-gradient-to-r from-emerald-300 via-emerald-400 to-amber-300 bg-clip-text text-transparent">majistic-nx</span>
-        <span class="font-semibold text-emerald-100/90"> Web Installer</span>
+        <span class="font-semibold text-emerald-100/90"> Installer</span>
       </h1>
 
-      <p class="mt-3 max-w-xl text-sm sm:text-base leading-relaxed text-emerald-100/75">
-        Builds a ready-to-copy <strong>Nintendo Switch</strong> package of
-        <strong data-game="title">Majin and the Forsaken Kingdom</strong> directly from your own copy.
-        Everything runs <strong>100% locally in your browser</strong> — nothing is uploaded.
+      <p class="mt-2.5 max-w-lg text-sm sm:text-base text-emerald-100/75">
+        Turns your Xbox 360 copy of <strong data-game="title">Majin and the Forsaken Kingdom</strong> into a
+        ready-to-copy <strong>Nintendo Switch</strong> package. Runs 100% in your browser — nothing is uploaded.
       </p>
 
-      <div class="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs font-semibold">
-        <span id="version" class="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 text-emerald-300"></span>
-        <span class="rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-amber-300">PAL 0.0.0.3 · Media ID 67BD87EF</span>
-        <span class="rounded-full border border-emerald-400/20 bg-white/5 px-3 py-1 text-emerald-200/85">6-File Fast VFS Package</span>
-        <span class="rounded-full border border-emerald-400/20 bg-white/5 px-3 py-1 text-emerald-200/85">Zero Uploads</span>
+      <span id="version" hidden></span>
+
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs font-semibold">
+        <span class="rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1 text-amber-300">PAL 0.0.0.3 · 67BD87EF</span>
+        <span class="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1 text-emerald-300">6-File Fast Package</span>
+        <span class="rounded-full border border-emerald-400/15 bg-white/5 px-3 py-1 text-emerald-200/80">100% Local</span>
       </div>
     </header>
 
     <!-- Main Step-by-Step Flow -->
-    <main class="space-y-6">
+    <main class="space-y-5">
       <!-- Step 1: Choose Game -->
       <section class="step-card">
         <h2 class="step-title">
           <span class="n">1. </span>
-          <span>Choose your game copy</span>
+          <span>Choose your game</span>
         </h2>
         <p class="mb-5 text-sm text-emerald-100/70" data-text="game"></p>
 
@@ -176,7 +176,7 @@
               <circle cx="12" cy="12" r="9"></circle>
               <circle cx="12" cy="12" r="2.5"></circle>
             </svg>
-            <span>Choose disc image (.iso)</span>
+            <span>Choose disc (.iso)</span>
           </label>
           <label class="picker-btn" for="folder">
             <svg class="h-5 w-5 text-amber-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -197,117 +197,93 @@
         <div class="detected" id="detected" hidden></div>
       </section>
 
-      <!-- Optional Title Update Step (hidden for Majin, kept for installer compatibility) -->
+      <!-- Optional Title Update Step (hidden for Majin) -->
       <section id="update-step" class="step-card" hidden>
         <h2 class="step-title">
           <span class="n"></span>
           <span>Add <span data-update="title"></span></span>
         </h2>
         <p class="mb-5 text-sm text-emerald-100/70" data-text="update"></p>
-
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label class="picker-btn" for="update">Choose update package</label>
           <label class="picker-btn" for="update-folder">Choose extracted folder</label>
         </div>
         <input id="update" type="file">
         <input id="update-folder" type="file" webkitdirectory>
-
         <div class="mt-4 rounded-xl border border-emerald-400/10 bg-black/30 px-4 py-2.5 text-sm text-emerald-100/70" id="update-chosen">Nothing chosen yet.</div>
         <div class="detected" id="update-detected" hidden></div>
       </section>
 
-      <!-- Optional DLC Step (hidden for Majin, kept for installer compatibility) -->
+      <!-- Optional DLC Step (hidden for Majin) -->
       <section id="dlc-step" class="step-card" hidden>
         <h2 class="step-title">
           <span class="n"></span>
-          <span>Add the DLC (optional)</span>
+          <span>Add DLC (optional)</span>
         </h2>
         <p class="mb-5 text-sm text-emerald-100/70" data-text="dlc"></p>
-
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label class="picker-btn" for="dlc">Choose packages</label>
-          <label class="picker-btn" for="dlc-folder">Choose a folder of packages</label>
+          <label class="picker-btn" for="dlc-folder">Choose a folder</label>
         </div>
         <input id="dlc" type="file" multiple>
         <input id="dlc-folder" type="file" webkitdirectory>
-
         <div class="mt-4 rounded-xl border border-emerald-400/10 bg-black/30 px-4 py-2.5 text-sm text-emerald-100/70" id="dlc-chosen">None.</div>
         <div class="detected" id="dlc-detected" hidden></div>
       </section>
 
-      <!-- Step 2: Configure & Build Package -->
+      <!-- Step 2: Create Package -->
       <section class="step-card">
         <h2 class="step-title">
           <span class="n">2. </span>
-          <span>Create the Switch package</span>
+          <span>Create the package</span>
         </h2>
-        <p class="mb-5 text-sm text-emerald-100/70">
-          Shaders are extracted and compiled across your CPU cores while all 11,309 game assets are streamed into a single
-          <code>game_root.vfs</code> container — producing a <strong>6-file zip</strong> for fast ~1-minute USB/SD copying.
+        <p class="mb-4 text-sm text-emerald-100/70">
+          Packs the <code>.nro</code>, shaders, and all game data into <strong>6 files</strong> (using <code>game_root.vfs</code>) for ~1-minute USB copying.
         </p>
 
-        <div class="space-y-3 mb-6">
+        <div class="space-y-3 mb-5">
           <label class="option-card" id="compile-row">
             <input id="compile" type="checkbox" checked>
-            <span class="leading-relaxed">
-              <strong class="block text-emerald-50 mb-0.5">Precompile Switch shaders here (recommended)</strong>
-              Prevents shader compile stutters in-game by building the full 2,772-variant Maxwell DKSH cache in your browser.
-              If unticked, the Switch compiles each shader the first time it is drawn.
+            <span class="leading-snug">
+              <strong class="block text-emerald-50 mb-0.5">Precompile shaders here (recommended)</strong>
+              Prevents in-game compile stutter. Untick to let the Switch compile shaders as you play.
             </span>
           </label>
 
           <div class="coverage-group" id="coverage-row" hidden>
-            <span>How many of the game's shader variants to compile: every one the console met in play, and the ones the
-              predictor expects from them.</span>
+            <span>Shader coverage level:</span>
             <div id="coverage-choices" class="flex flex-col gap-2"></div>
           </div>
 
-          <p class="text-xs text-emerald-100/65 px-1" id="reencode-note" hidden>
-            The re-encodes are lossy (smaller files, a little less quality) and optional: untick either one to keep the game's original movies or sounds.
-          </p>
+          <p class="text-xs text-emerald-100/65 px-1" id="reencode-note" hidden>Optional lossy re-encodes:</p>
 
           <label class="option-card" id="audio-row" hidden>
             <input id="audio" type="checkbox" checked>
-            <span id="audio-text">Re-encode the music and voices to Opus (recommended). Needs a browser with an Opus encoder (Chrome, Edge or Firefox).</span>
+            <span id="audio-text">Re-encode audio to Opus (recommended).</span>
           </label>
 
           <label class="option-card" id="movies-row" hidden>
             <input id="movies" type="checkbox" checked>
-            <span id="movies-text">Re-encode the movies to H.265 (recommended: the Switch's video hardware plays them).</span>
+            <span id="movies-text">Re-encode movies to H.265 (recommended).</span>
           </label>
 
           <label class="option-card" id="leave-out-row" hidden>
             <input id="leave-out" type="checkbox" checked>
-            <span id="leave-out-text">Leave out the files this port never uses (recommended).</span>
+            <span id="leave-out-text">Leave out unused files (recommended).</span>
           </label>
         </div>
 
-        <!-- Output Summary Strip -->
-        <div class="mb-6 rounded-xl border border-emerald-400/15 bg-black/30 p-4">
-          <div class="mb-2 text-xs font-bold uppercase tracking-wider text-emerald-300/80">What goes inside majistic-nx.zip (6 files total)</div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-emerald-100/75 font-mono">
-            <div class="flex items-center justify-between gap-2"><span>majistic-nx.nro</span><span class="text-emerald-300/60">Switch executable</span></div>
-            <div class="flex items-center justify-between gap-2"><span>deko3d_glsl.bin</span><span class="text-emerald-300/60">711 shaders (zstd)</span></div>
-            <div class="flex items-center justify-between gap-2"><span>deko3d_shaders.bin</span><span class="text-emerald-300/60">2,772 DKSH cache</span></div>
-            <div class="flex items-center justify-between gap-2"><span>pipeline_list.bin</span><span class="text-emerald-300/60">Startup prebuild</span></div>
-            <div class="flex items-center justify-between gap-2"><span>game_root/default.xex</span><span class="text-emerald-300/60">Original XEX</span></div>
-            <div class="flex items-center justify-between gap-2"><span>game_root/game_root.vfs</span><span class="text-amber-300/80">11,309 assets packed</span></div>
-          </div>
-        </div>
+        <button id="create" class="primary-btn" disabled>Create majistic-nx.zip</button>
+        <p class="mt-2.5 text-center text-xs text-emerald-100/60">
+          Streams ~2.44 GB directly to your downloads. Keep this tab open until finished.
+        </p>
 
-        <!-- Primary Action -->
-        <div class="flex flex-col sm:flex-row sm:items-center gap-4">
-          <button id="create" class="primary-btn" disabled>Create majistic-nx.zip</button>
-          <span class="text-xs text-emerald-100/60">Streams directly to your browser downloads (~2.44 GB). Keep this tab open until finished.</span>
-        </div>
-
-        <!-- Progress & Console Log -->
-        <progress id="bar" class="mt-5" max="1" value="0" hidden></progress>
+        <progress id="bar" class="mt-4" max="1" value="0" hidden></progress>
         <div
           id="log"
           role="log"
           aria-live="polite"
-          class="mt-4 max-h-60 overflow-auto rounded-xl border border-emerald-400/15 bg-black/60 p-4 font-mono text-xs leading-6 text-emerald-200/80 whitespace-pre-wrap"
+          class="mt-4 max-h-56 overflow-auto rounded-xl border border-emerald-400/15 bg-black/60 p-4 font-mono text-xs leading-6 text-emerald-200/80 whitespace-pre-wrap"
         ></div>
       </section>
 
@@ -315,67 +291,56 @@
       <section class="step-card">
         <h2 class="step-title">
           <span class="n">3. </span>
-          <span>Install on your Nintendo Switch</span>
+          <span>Install on your Switch</span>
         </h2>
-        <p class="mb-6 text-sm text-emerald-100/70">
-          Follow these three steps after <code>majistic-nx.zip</code> finishes downloading.
-        </p>
 
-        <ol class="space-y-4">
-          <li class="flex gap-3.5 rounded-xl border border-emerald-400/10 bg-black/25 p-4">
+        <ol class="mt-4 space-y-3">
+          <li class="flex gap-3 rounded-xl border border-emerald-400/10 bg-black/25 p-3.5 text-sm text-emerald-100/85">
             <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-300">1</span>
-            <div class="text-sm leading-relaxed text-emerald-100/85">
-              <strong class="block text-emerald-50 mb-1">Extract to the root of your SD card</strong>
-              Unzip <code>majistic-nx.zip</code> directly to your microSD root — it creates
-              <code>sdmc:/switch/<span data-game="package">majistic-nx</span>/</code> with only 6 files inside (~1 minute over USB MTP).
+            <div>
+              <strong>Extract to SD card root</strong> — creates <code>sdmc:/switch/<span data-game="package">majistic-nx</span>/</code> (6 files total).
             </div>
           </li>
 
-          <li class="flex gap-3.5 rounded-xl border border-emerald-400/10 bg-black/25 p-4">
+          <li class="flex gap-3 rounded-xl border border-emerald-400/10 bg-black/25 p-3.5 text-sm text-emerald-100/85">
             <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-300">2</span>
-            <div class="text-sm leading-relaxed text-emerald-100/85">
-              <strong class="block text-emerald-50 mb-1">Install a 39-bit Forwarder via Sphaira</strong>
-              Open <strong>Sphaira</strong> on your Switch, highlight <strong>majistic-nx</strong>, press <strong>X</strong> →
-              <strong>Install Forwarder</strong>, verify <strong>Address Space</strong> is set to <strong>39-bit</strong>
-              (required for full RAM &amp; 4 CPU cores), select <strong>Create Forwarder</strong>, and launch from the Home Screen.
+            <div>
+              <strong>Create a 39-bit Forwarder in Sphaira</strong> — select <strong>majistic-nx</strong> → press <strong>X</strong> →
+              <strong>Install Forwarder</strong> → set <strong>Address Space: 39-bit</strong> → <strong>Create Forwarder</strong>.
             </div>
           </li>
 
-          <li class="flex gap-3.5 rounded-xl border border-emerald-400/10 bg-black/25 p-4">
+          <li class="flex gap-3 rounded-xl border border-emerald-400/10 bg-black/25 p-3.5 text-sm text-emerald-100/85">
             <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-300">3</span>
-            <div class="text-sm leading-relaxed text-emerald-100/85">
-              <strong class="block text-emerald-50 mb-1">First Launch &amp; Quick Menu</strong>
-              <span data-text="settings"></span>
+            <div>
+              <strong>Launch from Home Screen</strong> — <span data-text="settings"></span>
             </div>
           </li>
         </ol>
+      </section>
 
-        <!-- Save Data & Upgrade Callout -->
-        <div class="mt-6 rounded-xl border border-amber-400/30 bg-amber-950/25 p-4 sm:p-5">
-          <div class="flex items-start gap-3">
-            <svg class="mt-0.5 h-5 w-5 shrink-0 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"></path>
-            </svg>
-            <div class="space-y-2 text-xs sm:text-sm leading-relaxed text-amber-100/85">
-              <p class="font-bold text-amber-300">Save Data Backup &amp; Upgrading from Older Versions</p>
-              <p>
-                Your saves and achievements live inside <code>sdmc:/switch/<span data-game="package">majistic-nx</span>/renut/</code>
-                (slots in <code>renut/B13EBABEBABEBABE/4E4D0816/</code>, achievements in <code>renut/achievements/</code>) and your settings in
-                <code>majin.toml</code>. <strong>Never delete the entire <code>switch/majistic-nx/</code> folder without backing up <code>renut/</code> first.</strong>
-              </p>
-              <p>
-                Upgrading from an older loose-files install? You can safely delete only the old
-                <code>game_root/finalizedXBox360/</code> folder and <code>cache/vfs_index_game_root.bin</code> (keeping <code>renut/</code>
-                and <code>majin.toml</code>) to reclaim 2.3 GB on your SD card, then extract the new zip.
-              </p>
-            </div>
+      <!-- Updating & Save Backup Callout -->
+      <div class="rounded-2xl border border-amber-400/30 bg-amber-950/25 p-5 sm:p-6 shadow-xl shadow-black/30 backdrop-blur-md">
+        <div class="flex items-start gap-3">
+          <svg class="mt-0.5 h-5 w-5 shrink-0 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"></path>
+          </svg>
+          <div class="space-y-1.5 text-xs sm:text-sm leading-relaxed text-amber-100/85">
+            <p class="font-bold text-amber-300">Updating an older version? Don't lose your save!</p>
+            <p>
+              Saves live in <code>switch/majistic-nx/renut/</code> and settings in <code>majin.toml</code>.
+              <strong>Back up <code>renut/</code></strong> before wiping the folder — or simply extract the new zip over it.
+            </p>
+            <p class="text-amber-100/70">
+              Upgrading from loose files? You can safely delete the old <code>game_root/finalizedXBox360/</code> folder to free 2.3 GB.
+            </p>
           </div>
         </div>
-      </section>
+      </div>
     </main>
 
     <!-- Footer -->
-    <footer class="mt-12 border-t border-emerald-400/10 pt-6 text-center text-xs leading-relaxed text-emerald-100/55 space-y-2">
+    <footer class="mt-10 border-t border-emerald-400/10 pt-5 text-center text-xs leading-relaxed text-emerald-100/50 space-y-2">
       <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-emerald-200/80">
         <a href="https://github.com/kelvynzucco/majistic-nx" target="_blank" rel="noopener" class="font-semibold text-emerald-400 hover:text-emerald-300 transition-colors">
           GitHub: kelvynzucco/majistic-nx
@@ -385,7 +350,7 @@
           ☕ Buy Me a Coffee
         </a>
         <span class="text-emerald-400/30">·</span>
-        <span>Built with renut_nx_ultimate_installer (GPL-3.0) · See NOTICES.md</span>
+        <span>GPL-3.0 · NOTICES.md</span>
       </div>
       <p data-text="footer"></p>
     </footer>
